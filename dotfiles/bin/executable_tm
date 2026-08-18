@@ -9,6 +9,7 @@ declare -A keys=(
   ["lsc"]="list-commands"
   ["lk"]="list-keys"
   ["sv"]="split-window -h"
+  ["sp"]="split-window -v"
   ["og"]="show-options -g"
   ["ow"]="show-options -w"
   ["os"]="show-options -s"
@@ -46,16 +47,26 @@ attach_case_insensitive() {
 
 open_in_dir() {
   local dir="$1"
+  local abs_dir win_name session_name idx
   shift
   [[ -d "$dir" ]] || {
     echo "Directory '$dir' not found"
     exit 1
   }
-  cd "$dir"
+  abs_dir=$(realpath "$dir")
+  win_name=$(basename "$abs_dir")
+
+  cd "$abs_dir"
   if [[ -n "${TMUX:-}" ]]; then
-    exec tmux -2 new-window "$@"
+    exec tmux -2 new-window -n "$win_name" "$@"
   else
-    exec tmux -2 new-session "$@"
+    session_name="$win_name"
+    idx=2
+    while tmux has-session -t "$session_name" 2>/dev/null; do
+      session_name="${win_name}-${idx}"
+      ((idx++))
+    done
+    exec tmux -2 new-session -s "$session_name" -c "$abs_dir" "$@"
   fi
 }
 
@@ -130,4 +141,11 @@ if [[ $# -gt 0 ]]; then
   fi
 fi
 
-exec tmux -2 $tmux_cmd "$@"
+tmux_exec=(tmux -2)
+if [[ -n "$tmux_cmd" ]]; then
+  read -r -a tmux_cmd_parts <<<"$tmux_cmd"
+  tmux_exec+=("${tmux_cmd_parts[@]}")
+fi
+tmux_exec+=("$@")
+
+exec "${tmux_exec[@]}"

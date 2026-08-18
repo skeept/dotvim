@@ -19,10 +19,14 @@ def load_buckets():
     return config.get("gcs", {}).get("buckets", [])
 
 
-def fzf_select(choices, prompt):
+def fzf_select(choices, prompt, multi=False):
+    """Return one selection, or a list when multi-select is enabled."""
     try:
+        fzf_args = ["fzf", f"--prompt={prompt}"]
+        if multi:
+            fzf_args.append("--multi")
         process = subprocess.Popen(
-            ["fzf", f"--prompt={prompt}"],
+            fzf_args,
             stdin=subprocess.PIPE,
             stdout=subprocess.PIPE,
             text=True,
@@ -31,7 +35,8 @@ def fzf_select(choices, prompt):
         if process.returncode != 0:
             print("Selection cancelled.", file=sys.stderr)
             sys.exit(1)
-        return stdout.strip()
+        selections = stdout.splitlines()
+        return selections if multi else selections[0]
     except FileNotFoundError:
         print("Error: 'fzf' is not installed or not in PATH.", file=sys.stderr)
         sys.exit(1)
@@ -117,7 +122,10 @@ def handle_upload(files):
     for file in files:
         if os.path.exists(file):
             print(f"Uploading '{file}' to {target_gcs_path}...")
-            subprocess.run(["gcloud", "storage", "cp", "-r", file, target_gcs_path])
+            subprocess.run(
+                ["gcloud", "storage", "cp", "-r", file, target_gcs_path],
+                check=True,
+            )
         else:
             print(f"Warning: File '{file}' does not exist, skipping.", file=sys.stderr)
 
@@ -140,7 +148,7 @@ def get_gcs_items(current_path):
 
 
 def navigate_for_download(bucket_root):
-    """An interactive loop allowing the user to drill down and select files or folders."""
+    """Browse GCS and return one or more files, or one directory, to download."""
     current_path = bucket_root if bucket_root.endswith("/") else bucket_root + "/"
 
     while True:
@@ -156,20 +164,31 @@ def navigate_for_download(bucket_root):
             relative_name = item[len(current_path) :]
             choices.append(relative_name)
 
-        selection = fzf_select(choices, f"GCS Download [{current_path}]: ")
+        selections = fzf_select(
+            choices, f"GCS Download [{current_path}] (TAB to select multiple): ", multi=True
+        )
 
-        if selection.startswith(". "):
-            return current_path
-        elif selection.startswith(".. "):
+        if len(selections) == 1 and selections[0].startswith(". "):
+            return [current_path]
+        elif len(selections) == 1 and selections[0].startswith(".. "):
             stripped = current_path.rstrip("/")
             parent_path = stripped.rsplit("/", 1)[0] + "/"
             current_path = parent_path
-        elif selection.endswith("/"):
+
+        if any(selection.startswith((". ", ".. ")) for selection in selections):
+            print("Choose a navigation option by itself.", file=sys.stderr)
+            continue
+
+        folders = [selection for selection in selections if selection.endswith("/")]
+        if folders:
+            if len(selections) > 1:
+                print("Select a folder by itself before drilling down.", file=sys.stderr)
+                continue
             # It's a directory: append and drill down
-            current_path = current_path + selection
+            current_path = current_path + folders[0]
         else:
-            # It's a file: return the full path immediately for download
-            return current_path + selection
+            # Files selected with TAB are downloaded in one gcloud invocation.
+            return [current_path + selection for selection in selections]
 
 
 def handle_download():
@@ -181,11 +200,10 @@ def handle_download():
     selected_bucket = fzf_select(buckets, "Select source bucket: ")
 
     print("Opening directory browser...")
-    selected_object = navigate_for_download(selected_bucket)
+    selected_objects = navigate_for_download(selected_bucket)
 
-    print(f"Downloading {selected_object} to current directory...")
-    # Because we kept "-r" (recursive), it cleanly handles both single files and whole directories
-    subprocess.run(["gcloud", "storage", "cp", "-r", selected_object, "."])
+    print(f"Downloading {len(selected_objects)} item(s) to current directory...")
+    subprocess.run(["gcloud", "storage", "cp", "-r", *selected_objects, "."], check=True)
 
 
 def main():
@@ -197,7 +215,7 @@ def main():
         "files", nargs="*", help="File(s) or folder(s) to upload"
     )
 
-    subparsers.add_parser("down", help="Download a file from a bucket")
+    subparsers.add_parser("down", help="Download files or folders from a bucket")
 
     args = parser.parse_args()
 
