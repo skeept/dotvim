@@ -1,0 +1,21 @@
+onboarding = false
+
+[theme]
+name = "gruvbox"
+
+[theme.custom]
+accent = "#d75f00"
+mauve = "#af5fd7"
+panel_bg = "#080808"
+sidebar_bg = "#080808"
+text = "#8a8a8a"
+
+[keys]
+prefix = "ctrl+a"
+last_pane = "prefix+tab"
+zoom = "prefix+plus"
+focus_pane_left = ["prefix+h", "alt+left"]
+focus_pane_right = ["prefix+l", "alt+right"]
+
+[ui]
+tab_bar_position = "top"
