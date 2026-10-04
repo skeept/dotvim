@@ -1,7 +1,7 @@
 *junkfile.txt*	Create temporary file
 
 Version: 2.0
-Author : Shougo <Shougo.Matsu at gmail.com>
+Author: Shougo <Shougo.Matsu at gmail.com>
 License: MIT license
 
 CONTENTS                                                   *junkfile-contents*
@@ -19,8 +19,10 @@ Changelog		|junkfile-changelog|
 ==============================================================================
 INTRODUCTION                                           *junkfile-introduction*
 
-*junkfile* creates junk files. Instead of other scratch plugins, it can create
-files with filetype.
+*junkfile* creates temporary files with a filetype.
+
+Junk files are stored below a date-based directory:
+	{directory}/%Y/%m/{filename}.
 
 ==============================================================================
 INSTALL                                                     *junkfile-install*
@@ -43,12 +45,21 @@ INTERFACE                                                 *junkfile-interface*
 ------------------------------------------------------------------------------
 FUNCTIONS                                                 *junkfile-functions*
 
-junkfile#open({prefix})                                      *junkfile#open()*
-		Open {prefix} junk file.
+junkfile#open({prefix} [, {postfix}])
+		Prompt for a junk file name using {prefix} as the initial
+		text, then open the junk file.
+
+		If {postfix} is specified, open the file named
+		{prefix} .. {postfix} without prompting.
+		When called with a range, the selected lines are written to
+		the created junk file.
 
 junkfile#open_immediately({filename})            *junkfile#open_immediately()*
-		Open {filename} junk file immediately.
-		It is useful to edit memo or diary file.
+		Open the junk file immediately without prompting.
+		{filename} is appended to the current
+		{directory}/%Y/%m/ directory.
+		It is useful for editing memo or diary files stored in the
+		current year and month directory.
 
 ------------------------------------------------------------------------------
 VARIABLES                                                 *junkfile-variables*
@@ -56,12 +67,15 @@ VARIABLES                                                 *junkfile-variables*
 g:junkfile#directory                                    *g:junkfile#directory*
 		Specifies the directory where |junkfile| writes junk files.
 
-		Defaults to "~/.cache/junkfile".
+		Default:
+		"$XDG_CACHE_HOME/junkfile" when $XDG_CACHE_HOME is set
+		"~/.cache/junkfile" otherwise.
 
 g:junkfile#edit_command                              *g:junkfile#edit_command*
-		Specifies buffer open command when |junkfile#open()|.
+		Specifies the Ex command used to open junk files.
+		It is also used by |junkfile#open_immediately()|.
 
-		Defaults to "edit".
+		Default: "edit"
 
 ==============================================================================
 EXAMPLES                                                   *junkfile-examples*
@@ -76,25 +90,28 @@ EXAMPLES                                                   *junkfile-examples*
 DDU SOURCES                                             *junkfile-ddu-sources*
 
 junkfile                                        *junkfile-ddu-source-junkfile*
-		Nominates junk files.
+		Lists junk files below |g:junkfile#directory|.
+
+		It also provides a candidate for creating a new junk file
+		based on the current input.
 
 ==============================================================================
 CHANGELOG                                                 *junkfile-changelog*
 
-2024-03-21
+2024.03.21
 - Remove both unite and denite sources.
 
-2024-03-14
+2024.03.14
 - Requires neovim 0.8.0 and Vim 9.0.1276+.
 
-2023-12-07
+2023.12.07
 - Remove command.
 
-2013-03-23
+2013.03.23
 - Added delete action.
 - Improved sort.
 
-2013-02-16
+2013.02.16
 - Initial version.
 - Added junkfile#open_immediately().
 
