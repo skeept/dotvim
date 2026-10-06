@@ -2,8 +2,8 @@ format = """${custom.project_context}$all"""
 # format = """$all"""
 
 [custom.project_context]
-description = "Display if S2 is active based on current s2"
-command = "get_s2_repr $(pwd) $(command -v s2)"
+description = "Display the active S2 clone and any current-directory mismatch"
+command = 'get_s2_repr "$PWD" "$SABRE2_DIR"'
 # following one doesn't have dependencies and displays something is s2 command exists
 # command = "type -t s2 >& /dev/null && echo -n '🟢 ' || echo -n ''"
 # Shell that supports [[ ... ]] and globbing (*) like bash
