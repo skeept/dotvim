@@ -19,3 +19,28 @@ focus_pane_right = ["prefix+l", "alt+right"]
 
 [ui]
 tab_bar_position = "top"
+pane_outer_borders = false
+pane_gaps = false
+pane_borders = "auto"
+prompt_new_tab_name = false
+
+[[keys.command]]              # open in a split pane
+key = "prefix+y"
+type = "plugin_action"
+command = "ray.file-explorer.open"
+description = "open file explorer"
+
+[[keys.command]]              # open in a new tab
+key = "prefix+Y"
+type = "plugin_action"
+command = "ray.file-explorer.open-tab"
+description = "open file explorer in a new tab"
+
+[[keys.command]]
+key = "prefix+t"
+type = "plugin_action"
+command = "herdr-navigator.open"
+description = "jump to anything"
+
+[ui.toast]
+delivery = "herdr"
