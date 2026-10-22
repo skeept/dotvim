@@ -1301,9 +1301,9 @@ tlf() {
     fi
 
     # 2. Parse folder arguments
-    # dir1 defaults to current folder. dir2 defaults to dir1 if a second path isn't provided.
+    # Each unspecified path defaults to the current folder.
     local dir1="${1:-$(pwd)}"
-    local dir2="${2:-$dir1}"
+    local dir2="${2:-$(pwd)}"
 
     # Convert paths to absolute formats so TMUX resolves them correctly
     dir1=$(realpath "$dir1")
