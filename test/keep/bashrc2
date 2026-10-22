@@ -1348,6 +1348,87 @@ EOF
 }
 ##### tmux utility functions }}
 
+##### herdr utility functions (auto-close on exit) {{
+
+_in_herdr() {
+    [ "${HERDR_ENV:-0}" = "1" ]
+}
+
+# 1. Run in a new Tab (Equivalent to 'zr' / 'tn')
+# Auto-closes tab when application exits.
+# Usage: hn <command>
+function hn() {
+    if ! _in_herdr; then
+        "$@"
+        return
+    fi
+
+    local tab_json pane_id
+    tab_json=$(herdr tab create --workspace "$HERDR_WORKSPACE_ID" --cwd "$PWD" --focus)
+    pane_id=$(echo "$tab_json" | jq -r '.result.root_pane.pane_id // empty')
+
+    if [ -n "$pane_id" ]; then
+        if [ -n "$1" ]; then
+            # Quote arguments safely and replace shell with target binary
+            local cmd
+            cmd=$(printf '%q ' "$@")
+            herdr pane run "$pane_id" "exec $cmd"
+        fi
+    fi
+}
+
+# 2. Run in a Split Pane (Equivalent to 'zri' / 'tri')
+# Auto-closes split when application exits.
+# Usage: hri <command>
+function hri() {
+    if ! _in_herdr; then
+        "$@"
+        return
+    fi
+
+    local split_json pane_id
+    split_json=$(herdr pane split --current --direction right --cwd "$PWD" --focus)
+    pane_id=$(echo "$split_json" | jq -r '.result.pane.pane_id // empty')
+
+    if [ -n "$pane_id" ]; then
+        if [ -n "$1" ]; then
+            local cmd
+            cmd=$(printf '%q ' "$@")
+            herdr pane run "$pane_id" "exec $cmd"
+        fi
+    fi
+}
+
+# 3. Edit in a new Tab (Equivalent to 'ze' / 'te')
+# Usage: he <file>
+function he() {
+    hn nvim "$@"
+}
+
+# 4. Edit in Split Pane (Equivalent to 'zei' / 'tei')
+# Usage: hei <file>
+function hei() {
+    hri nvim "$@"
+}
+
+# 5. Run Floating / Popup (Equivalent to 'zrf' / 'trf')
+# Falls back to split pane if herdr-popup is unavailable
+function hrf() {
+    if command -v herdr-popup >/dev/null 2>&1; then
+        herdr-popup "$@"
+    else
+        hri "$@"
+    fi
+}
+
+# 6. Edit Floating (Equivalent to 'zef' / 'tef')
+# Usage: hef <file>
+function hef() {
+    hrf nvim "$@"
+}
+
+##### herdr utility functions }}
+
 function gs()
 {
   if [ $# -eq 0 ]; then
