@@ -133,7 +133,8 @@ a multiple-file argument array.
 | `d key/index` | Jump to a remembered directory; keys take precedence over indices. |
 | `d -` | Return to the previous directory. |
 | `dn [index]` | List numbered directories, or `cd` to an index. |
-| `zf [directory/query]` | Change directly to an existing directory, or choose one with `fd`/`find` and `fzf`. |
+| `zd [directory/query]` | Change directly to an existing directory, or choose one with `fd`/`find` and `fzf`. |
+| `zf [query]` | Pick a file with the existing `zp` helper; a query enables auto-selection of a single match. |
 | `lfd [fd-options ...]` | Find directories with `fd -I`, select with `fzf`, then open `lf`. |
 | `lfr` | `cr lf` |
 | `cr [command args ...]` | With no arguments, go to the Git root. Otherwise execute there in a subshell, preserving arguments. Falls back to the current directory. |

@@ -91,6 +91,14 @@ cmd z ${{
     }
 }}
 
+cmd fzf_dir_jump ${{
+    $res = fd --hidden --exclude .git --type d . | fzf --reverse --select-1 --exit-0
+    if ($res) {
+        $res = $res -replace "\\", "\\" -replace "'", "''"
+        lf -remote "send $env:id cd '$res'"
+    }
+}}
+
 cmd zi ${{
     $res = zoxide query -i
     if ($res) {
@@ -110,6 +118,8 @@ cmd fzf_file_jump ${{
     }
 }}
 map gf :fzf_file_jump
+map zf :fzf_file_jump
+map zd :fzf_dir_jump
 
 # FZF Search Text
 cmd fzf_search_text ${{

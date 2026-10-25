@@ -212,10 +212,21 @@ map gr %{{
     t="$(git rev-parse --show-toplevel 2> /dev/null || echo .)"
     lf -remote "send $id cd \"$t\""
   }}
+map zf :fzf_file_jump
+map zd :fzf_dir_jump
 
 cmd z %{{
     result="$(zoxide query --exclude "$PWD" "$@" | sed 's/\\/\\\\/g;s/"/\\"/g')"
     lf -remote "send $id cd \"$result\""
+}}
+
+cmd fzf_dir_jump ${{
+    dir=$(fd --hidden --follow --type d --exclude .git . 2>/dev/null | fzf --reverse --select-1 --exit-0 \
+        --preview 'eza --tree --color=always --level=1 {}' --preview-window=right:65%)
+    if [ -n "$dir" ]; then
+        dir=$(printf '%s' "$dir" | sed 's/\\/\\\\/g;s/"/\\"/g')
+        lf -remote "send $id cd \"$dir\""
+    fi
 }}
 
 cmd zi ${{

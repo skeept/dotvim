@@ -755,7 +755,7 @@ function nqq() {
 ### NVIM END
 
 # cd to a nested folder
-zf()
+zd()
 {
   local dir
   local ok=0
@@ -777,6 +777,12 @@ zf()
       cd ${dir}
     fi
   fi
+}
+
+# file finder; alias to the existing fuzzy file helper
+zf()
+{
+  zp "$@"
 }
 
 function j()
