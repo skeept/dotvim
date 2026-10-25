@@ -5,7 +5,7 @@
 vim.keymap.set("n", ";", ":", { noremap = true })
 vim.keymap.set("n", ":", ";", { noremap = true })
 
-vim.keymap.set({ "n", "v" }, "<F1>", ":wa<CR>", { noremap = true })
+vim.keymap.set({ "n", "v" }, "<F1>", "<cmd>wa<CR>", { noremap = true })
 vim.keymap.set("i", "<F1>", "<C-O>:wa<CR>", { noremap = true })
 
 vim.keymap.set("n", "g/", "/\\<\\><left><left>", { noremap = true })
