@@ -1,3 +1,9 @@
+# Shell configuration notes
+
+See [Shell command reference](shell-commands.md) for functions, aliases, and
+machine-local helpers. The historical editor notes below are not the current
+command reference.
+
 ** some random notes
 
 bash list commands:

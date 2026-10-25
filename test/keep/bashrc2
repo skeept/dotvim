@@ -1386,16 +1386,23 @@ function hri() {
         return
     fi
 
-    local split_json pane_id
-    split_json=$(herdr pane split --current --direction right --cwd "$PWD" --focus)
-    pane_id=$(echo "$split_json" | jq -r '.result.pane.pane_id // empty')
+    if ! command -v jq >/dev/null 2>&1; then
+        echo "Error: Herdr split helpers require jq." >&2
+        return 1
+    fi
 
-    if [ -n "$pane_id" ]; then
-        if [ -n "$1" ]; then
-            local cmd
-            cmd=$(printf '%q ' "$@")
-            herdr pane run "$pane_id" "exec $cmd"
-        fi
+    local split_json pane_id
+    split_json=$(herdr pane split --current --direction right --cwd "$PWD" --focus) || return
+    pane_id=$(printf '%s\n' "$split_json" |
+        jq -er '.result.pane.pane_id | select(type == "string" and length > 0)') || {
+        echo "Error: Herdr did not return a valid split pane ID." >&2
+        return 1
+    }
+
+    if [ $# -gt 0 ]; then
+        local cmd
+        cmd=$(printf '%q ' "$@")
+        herdr pane run "$pane_id" "exec $cmd"
     fi
 }
 
@@ -1428,6 +1435,62 @@ function hef() {
 }
 
 ##### herdr utility functions }}
+
+##### unified multiplexer helpers {{
+
+# Nested sessions prefer tmux, then Zellij, then Herdr.
+# Override with MUX_BACKEND=tmux|zellij|herdr|none (unset or auto detects).
+# Commands are executables plus arguments; use mr bash -lc '...' for shell syntax.
+function mr() {
+    if [ $# -eq 0 ]; then
+        echo "Usage: mr <command> [args ...]" >&2
+        return 2
+    fi
+
+    local backend="${MUX_BACKEND:-auto}"
+    if [ "$backend" = auto ]; then
+        if [ -n "${TMUX:-}" ]; then
+            backend=tmux
+        elif [ -n "${ZELLIJ:-}" ]; then
+            backend=zellij
+        elif _in_herdr; then
+            backend=herdr
+        else
+            backend=none
+        fi
+    fi
+
+    case "$backend" in
+        tmux)
+            tmux split-window -h -c "$PWD" -- "$@"
+            ;;
+        zellij)
+            zellij run --direction right --cwd "$PWD" --close-on-exit -- "$@"
+            ;;
+        herdr)
+            if ! _in_herdr; then
+                echo "Error: MUX_BACKEND=herdr requires a Herdr session." >&2
+                return 1
+            fi
+            hri "$@"
+            ;;
+        none)
+            "$@"
+            ;;
+        *)
+            echo "Error: Invalid MUX_BACKEND '$backend'; use auto, tmux, zellij, herdr, or none." >&2
+            return 2
+            ;;
+    esac
+}
+
+function me() {
+    local editor=vim
+    command -v nvim >/dev/null 2>&1 && editor=nvim
+    mr "$editor" "$@"
+}
+
+##### unified multiplexer helpers }}
 
 function gs()
 {
