@@ -3,6 +3,33 @@ set -euo pipefail
 
 PROJECT_NAME="${1:-sabre2}"
 
+rename_tmux_window() {
+  [[ -n "${TMUX:-}" ]] || return 0
+
+  local current_window_id window_list candidate suffix
+  current_window_id=$(tmux display-message -p '#{window_id}')
+  window_list=$(tmux list-windows -F $'#{window_id}\t#{window_name}')
+  candidate=nsh
+  suffix=0
+
+  window_name_taken() {
+    local wanted_name="$1" window_id window_name
+    while IFS=$'\t' read -r window_id window_name; do
+      if [[ "$window_id" != "$current_window_id" && "$window_name" == "$wanted_name" ]]; then
+        return 0
+      fi
+    done <<< "$window_list"
+    return 1
+  }
+
+  while window_name_taken "$candidate"; do
+    suffix=$((suffix + 1))
+    candidate="nsh-$suffix"
+  done
+
+  tmux rename-window "$candidate"
+}
+
 nix_args=()
 
 if [[ "${USER:-}" == "ark-research-svcdel" ]]; then
@@ -23,6 +50,7 @@ for target_dir in "${target_dirs[@]}"; do
       exit 1
     fi
 
+    rename_tmux_window
     pwd
     echo exec nix-shell "${nix_args[@]}"
     exec nix-shell "${nix_args[@]}"
