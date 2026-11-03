@@ -12,6 +12,8 @@ text = "#8a8a8a"
 
 [keys]
 prefix = "ctrl+a"
+edit_scrollback = "prefix+shift+e"
+open_notification_target = ""
 last_pane = "prefix+tab"
 zoom = "prefix+plus"
 focus_pane_left = ["prefix+h", "alt+left"]
@@ -44,3 +46,15 @@ description = "jump to anything"
 
 [ui.toast]
 delivery = "herdr"
+
+[[keys.command]]
+key = "prefix+e"
+type = "plugin_action"
+command = "chmarax.herdr-nvim.toggle"
+description = "nvim sidebar"
+
+[[keys.command]]
+key = "prefix+o"
+type = "plugin_action"
+command = "chmarax.herdr-nvim.pick-file"
+description = "open file from agent output"
