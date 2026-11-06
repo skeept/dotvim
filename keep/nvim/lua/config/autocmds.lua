@@ -23,3 +23,21 @@ vim.api.nvim_create_autocmd({ "BufRead", "BufNewFile" }, {
     vim.opt_local.spell = false
   end,
 })
+
+vim.api.nvim_create_autocmd("BufReadPost", {
+  pattern = "COPILOT_PROMPT.md",
+  desc = "Open Copilot prompt files at the end",
+  callback = function(args)
+    local path = vim.api.nvim_buf_get_name(args.buf):gsub("\\", "/")
+    if not path:match("/copilot%-edit%-[^/]+/COPILOT_PROMPT%.md$") then
+      return
+    end
+
+    vim.api.nvim_win_set_cursor(0, { vim.api.nvim_buf_line_count(args.buf), 0 })
+    vim.schedule(function()
+      if vim.api.nvim_get_current_buf() == args.buf then
+        vim.cmd("startinsert!")
+      end
+    end)
+  end,
+})
