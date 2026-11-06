@@ -135,10 +135,8 @@ def _process_explicit(
             continue
 
         abs_path = Path(expand_path(raw_path))
-        base_name = abs_path.stem
-
-        if base_name in commands and base_name != key:
-            del commands[base_name]
+        base_name = abs_path.stem.replace("_", "-")
+        discovered_name = base_name in commands and base_name != key
 
         py_val = val.get("python", def_py_spec)
         commands[key] = {
@@ -146,6 +144,8 @@ def _process_explicit(
             "method": val.get("method", "direct"),
             "python": py_val if isinstance(py_val, list) else [py_val],
         }
+        if discovered_name:
+            commands[base_name] = {**commands[key], "alias_of": key}
 
 
 def _process_overrides(overrides: dict[str, Any], commands: dict[str, Any]) -> None:
@@ -165,6 +165,7 @@ def _process_aliases(aliases: dict[str, str], commands: dict[str, Any]) -> None:
     for alias, target in aliases.items():
         if target in commands:
             commands[alias] = dict(commands[target])
+            commands[alias]["alias_of"] = commands[target].get("alias_of", target)
 
 
 def load_config() -> dict[str, Any]:
@@ -255,6 +256,30 @@ def run_bash(
     subprocess.run(cmd, check=False)  # noqa: S603
 
 
+def print_commands(commands: dict[str, Any], *, verbose: bool = False) -> None:
+    """List commands with aliases, optionally grouped by full script directory."""
+    aliases: dict[str, list[str]] = {}
+    for key, command in commands.items():
+        target = command.get("alias_of", key)
+        aliases.setdefault(target, [])
+        if key != target:
+            aliases[target].append(key)
+
+    folders: dict[str, list[str]] = {}
+    for key in sorted(aliases):
+        names = sorted(aliases[key])
+        label = f"{key} ({', '.join(names)})" if names else key
+        folder = str(Path(commands[key]["path"]).resolve().parent) if verbose else ""
+        folders.setdefault(folder, []).append(label)
+
+    print("Available commands:")
+    for folder in sorted(folders):
+        if verbose:
+            print(f"\n{folder}:")
+        for label in folders[folder]:
+            print(f"  {label}")
+
+
 def print_help(commands: dict[str, Any]) -> None:
     """Print usage information and list of registered commands."""
     config_file = Path.home() / ".wk_config.toml"
@@ -264,14 +289,15 @@ def print_help(commands: dict[str, Any]) -> None:
         "\n"
         "Flags:\n"
         "  --dry-run      Print the resolved command without executing it.\n"
-        "  -v, --verbose  Show command details (path, python, method) before running.\n"
+        "  -v, --verbose  Group the listing by full script directory, or show\n"
+        "                 command details (path, python, method) before running.\n"
         "  -i, --info     Show command details and exit without running.\n"
         "  -h, --help     Show this help message.\n"
         "\n"
         f"Config file: {config_file}\n"
         f"Commands registered: {len(commands)}\n"
         "\n"
-        "Run 'wk' with no arguments to list all available commands.",
+        "Run 'wk' to list commands and aliases; 'wk -v' to include directories.",
     )
 
 
@@ -396,10 +422,7 @@ def main() -> None:
     commands = load_config()
 
     if not args:
-        print("Available commands:")
-        keys = sorted(commands.keys())
-        for k in keys:
-            print(f"  {k}")
+        print_commands(commands, verbose=verbose)
         sys.exit(0)
 
     key = args.pop(0)
