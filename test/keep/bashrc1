@@ -51,7 +51,7 @@ if [ -z "$__BASHRC1_ENV_LOADED" ]; then
 
   export PATH="$HOME/.virtualenvs/default/bin:$PATH"
   # Optional: Set the virtual env variable so other Python tools recognize it
-  export VIRTUAL_ENV="$HOME/.virtualenvs/default"
+  # export VIRTUAL_ENV="$HOME/.virtualenvs/default"
 fi
 
 # ==============================================================================
