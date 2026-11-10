@@ -55,8 +55,6 @@ function mtimer()
   MTIMER_LAST=$(date +%s%3N)
 }
 
-_et="" # used in edits
-
 mtimer right after start
 
 # colors
@@ -331,15 +329,16 @@ function dupremove()
     dupremove MANPATH
     return
   fi
-  eval __dupremovevar=\$$1
+  if [[ ! "$1" =~ ^[a-zA-Z_][a-zA-Z0-9_]*$ ]]; then
+    printf 'dupremove: invalid variable name: %s\n' "$1" >&2
+    return 2
+  fi
+  __dupremovevar=${!1}
   _result=$(awk 'BEGIN{ORS=":";RS="[:\n]"}!a[$0]++' <<<"${__dupremovevar%:}" | \
     sed -e 's/\:\:/\:/g' -e 's/:$//')
 
-  if [ -z "${_result}" ]; then
-    eval "export ${1}=\"\$$1\" "
-  else
-    eval "export ${1}=\"${_result}\" "
-  fi
+  printf -v "$1" '%s' "${_result:-${__dupremovevar}}"
+  export "$1"
 }
 
 function gtp()
@@ -508,7 +507,7 @@ __imp_v()
   elif [ -x "$(command -v gvim)" -a -n "${DISPLAY}" ]; then
     gvim -c "${remote_open} ${args[@]}"
   else
-    vim ${args[@]}
+    vim "${args[@]}"
   fi
 }
 
@@ -651,6 +650,8 @@ function zp2()
 # Core Target Resolver Helper
 # ------------------------------------------------------------------------------
 resolve_editor_target() {
+    EDITOR_TARGETS=()
+
     # Check if all passed paths explicitly exist on disk (handles single files, dots, or groups)
     local all_exist=true
     for arg in "$@"; do
@@ -660,9 +661,9 @@ resolve_editor_target() {
         fi
     done
 
-    # If everything exists, bypass FZF entirely and return the raw targets
+    # Keep targets in an array so paths with spaces remain single arguments.
     if [ "$all_exist" = true ] && [ $# -gt 0 ]; then
-        echo "$@"
+        EDITOR_TARGETS=("$@")
         return 0
     fi
 
@@ -686,24 +687,24 @@ resolve_editor_target() {
         return 1
     fi
 
-    echo "$result"
+    EDITOR_TARGETS=("$result")
     return 0
 }
 
 function ve() {
-    _et=$(resolve_editor_target "$@") && __imp_v X "$_et"
+    resolve_editor_target "$@" && __imp_v X "${EDITOR_TARGETS[@]}"
 }
 
 function vn() {
-    _et=$(resolve_editor_target "$@") && __imp_v N "$_et"
+    resolve_editor_target "$@" && __imp_v N "${EDITOR_TARGETS[@]}"
 }
 
 function vt() {
-    _et=$(resolve_editor_target "$@") && __imp_v T "$_et"
+    resolve_editor_target "$@" && __imp_v T "${EDITOR_TARGETS[@]}"
 }
 
 function vp() {
-    _et=$(resolve_editor_target "$@") && ei "$_et"
+    resolve_editor_target "$@" && ei "${EDITOR_TARGETS[@]}"
 }
 
 function ei()
@@ -729,8 +730,7 @@ function e()
 }
 
 function ef() {
-    local target
-    target=$(resolve_editor_target "$@") && e $target
+    resolve_editor_target "$@" && e "${EDITOR_TARGETS[@]}"
 }
 
 eg()
@@ -740,13 +740,12 @@ eg()
 }
 
 function efg() {
-  _et=$(resolve_editor_target "$@")
- [ $? -eq 0 ] && gvi -nvim "$_et"
+  resolve_editor_target "$@" && gvi -nvim "${EDITOR_TARGETS[@]}"
 }
 
 function nq() {
-    _et=$(resolve_editor_target "$@")
-  [ $? -eq 0 ] && nvim-qt $_et &
+  resolve_editor_target "$@" || return
+  nvim-qt "${EDITOR_TARGETS[@]}" &
 }
 
 function nqq() {
@@ -827,11 +826,13 @@ EOF
   fi
 
   # Use previous args if none provided
-  if [ $# -eq 0 ] && [ -n "$__previous_dr_args" ]; then
-    set -- $__previous_dr_args
-    echo "Re-running: dr $*"
+  if [ $# -eq 0 ] && [ "${#__previous_dr_args[@]}" -gt 0 ]; then
+    set -- "${__previous_dr_args[@]}"
+    printf 'Re-running: dr'
+    printf ' %q' "$@"
+    printf '\n'
   elif [ $# -gt 0 ]; then
-    __previous_dr_args="$*"
+    __previous_dr_args=("$@")
   else
     echo "No arguments provided. Use 'dr -h' for help." >&2
     return 1

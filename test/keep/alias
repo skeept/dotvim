@@ -54,8 +54,6 @@ alias pu=pushd
 
 alias pypath='py -c "import sys; print(sys.executable)"'
 
-alias wgetnc='wget --no-check-certificate'
-
 alias vpp='vim -u NONE --noplugins'
 alias v=ei
 

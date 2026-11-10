@@ -15,12 +15,9 @@ if [ -z "$__BASHRC1_ENV_LOADED" ]; then
 
     # --- System Profile Evaluation ---
     if [ -z "${FORCE_ONLY_ONE_EVAL_SYSTEM_PROFILE+x}" ]; then
-        now_profile=$SECONDS
-        if (( now_profile >= 3 )); then
-            [ -f /etc/bashrc ] && . /etc/bashrc
-            if [[ "$USER" != *"ark-research"* ]]; then
-                [ -f /etc/profile ] && . /etc/profile
-            fi
+        [ -f /etc/bashrc ] && . /etc/bashrc
+        if [[ "$USER" != *"ark-research"* ]]; then
+            [ -f /etc/profile ] && . /etc/profile
         fi
         export FORCE_ONLY_ONE_EVAL_SYSTEM_PROFILE=1
     fi
@@ -77,9 +74,14 @@ function dupremove() {
     # in case bashrc2 hasn't been sourced yet (used at end of bashrc1)
     local __dupremovevar; local _result
     if [ -z "$1" ]; then dupremove PATH; dupremove LD_LIBRARY_PATH; dupremove MANPATH; return; fi
-    eval __dupremovevar=\$$1
+    if [[ ! "$1" =~ ^[a-zA-Z_][a-zA-Z0-9_]*$ ]]; then
+        printf 'dupremove: invalid variable name: %s\n' "$1" >&2
+        return 2
+    fi
+    __dupremovevar=${!1}
     _result=$(awk 'BEGIN{ORS=":";RS="[:\n]"}!a[$0]++' <<<"${__dupremovevar%:}" | sed -e 's/\:\:/\:/g' -e 's/:$//')
-    eval "export ${1}=\"${_result:-${__dupremovevar}}\" "
+    printf -v "$1" '%s' "${_result:-${__dupremovevar}}"
+    export "$1"
 }
 
 function _eval_cmd_expression_if_exists {
