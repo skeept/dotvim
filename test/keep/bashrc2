@@ -1549,5 +1549,30 @@ function gs()
   gcloud storage "$subcommand" "${processed_args[@]}"
 }
 
+lscmd() {
+    # 1. Warn if more than one argument was passed
+    if (( $# > 1 )); then
+        printf 'lscmd: warning: multiple arguments received (%s)\n' "$*" >&2
+        printf '       An unquoted wildcard matched local files. Quote your pattern (e.g. lscmd '\''%s'\'')\n' "$1" >&2
+    # 2. Warn if a single argument matched an existing file/directory
+    elif (( $# == 1 )) && [[ -e "$1" || -L "$1" ]]; then
+        printf 'lscmd: warning: "%s" matches a local file.\n' "$1" >&2
+        printf '       If you meant to use a wildcard, wrap it in quotes (e.g. lscmd '\''%s*'\'')\n' "$1" >&2
+    fi
+
+    local pattern="${1:-*}"
+
+    # Extract leading characters before any glob characters (*, ?, [)
+    local prefix="${pattern%%[\*\?\[]*}"
+
+    # Fast-path: query compgen using the static prefix, then filter matches
+    compgen -c -- "$prefix" | sort -u | while IFS= read -r cmd; do
+        # Ignore Windows DLLs (.dll or .DLL)
+        [[ "$cmd" == *.[dD][lL][lL] ]] && continue
+
+        # Print command if it matches pattern
+        [[ "$cmd" == $pattern ]] && printf '%s\n' "$cmd"
+    done
+}
 
 mtimer end of bashrc

@@ -329,4 +329,37 @@ if test -d ~/tmp/gclones/fzf-tab-completion; then
   bind -x '"\C-f": fzf_bash_completion'
 fi
 
+# HJI check if current block causes issues with other tools.
+if [[ "${IS_WSL:-0}" == "1" && ${BASH_VERSINFO[0]} -ge 4 ]]; then
+  _wsl_command_completion() {
+    local cur="${COMP_WORDS[COMP_CWORD]}"
+    local candidate i
+
+    for ((i = 0; i < COMP_CWORD; i++)); do
+      if [[ "${COMP_WORDS[i]}" != *=* ]]; then
+        compopt -o default
+        return
+      fi
+    done
+
+    if [[ "$cur" == */* ]]; then
+      compopt -o default
+      return
+    fi
+
+    COMPREPLY=()
+    while IFS= read -r candidate; do
+      [[ "$candidate" == *.[dD][lL][lL] ]] || COMPREPLY+=("$candidate")
+    done < <(compgen -c -- "$cur")
+
+    if [ "${#COMPREPLY[@]}" -eq 0 ]; then
+      compopt -o default
+    fi
+  }
+
+  complete -D -F _wsl_command_completion
+  complete -E -F _wsl_command_completion
+  complete -I -F _wsl_command_completion
+fi
+
 mtimer "completion end"

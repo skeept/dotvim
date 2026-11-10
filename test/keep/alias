@@ -73,7 +73,6 @@ alias gc=gcloud
 alias db=duckdb
 
 alias dui='dua i'
-alias lscmd='compgen -c | sort | uniq'
 alias jtt='just tt'
 alias jff='just tf'
 alias jdb='just docker-build'
