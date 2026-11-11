@@ -120,9 +120,8 @@ From `bashrc2`, unless noted otherwise.
 | `le [file/expression ...]` | `lnav`: open an existing file, or pass non-file arguments as an expression with `-e`. Defined only when `lnav` is installed. |
 
 GUI editor helpers use the custom Vim `RemoteOpenMod*` commands, with terminal
-Vim as a fallback. Fuzzy editor wrappers are primarily single-target helpers;
-`resolve_editor_target` joins existing paths into text, rather than preserving
-a multiple-file argument array.
+Vim as a fallback. The resolver preserves separate arguments for explicit
+existing paths; an FZF query returns a single selected target.
 
 ## Navigation and files
 
@@ -266,7 +265,6 @@ definitions, not separate executable scripts.
 | `pypath` | `py -c "import sys; print(sys.executable)"` |
 | `vpp` | `vim -u NONE --noplugins` |
 | `v` | `ei` |
-| `gr` | `grep -irn` |
 | `grep` | `grep --color=auto --ignore-case` |
 | `fdi` | `fd -I` |
 | `rgi` | `rg -u` |
@@ -289,8 +287,6 @@ definitions, not separate executable scripts.
 
 `kp` force-kills without confirmation, and `r` re-executes a history command.
 `grep` is case-insensitive by default; use `command grep` to bypass the alias.
-Normal Bash alias expansion also means the `gr` grep alias can mask the Windows
-function of the same name.
 
 ## Windows/WSL helpers
 
@@ -301,7 +297,7 @@ path converters such as `wslpath`, `cygpath`, or the external `wpath` command.
 |---|---|
 | `vg [files/options ...]` | Launch Windows GUI Vim/Neovim with `simple.vim` and no plugins, in the background. |
 | `vdg [files/options ...]` | Same config, in diff mode. |
-| `gr [files ...]` | Windows GUI editor with `--remote-silent` when arguments are supplied; conflicts with the grep alias above. |
+| `gr [files ...]` | Windows GUI editor with `--remote-silent` when arguments are supplied. |
 | `np [files ...]` | Launch Notepad++, falling back to Notepad. |
 | `xmlformat file` | Format XML using `xmllint`, then replace the original file on success. |
 | `tc [left-path [right-path]]` | Open Total Commander; fall back to Explorer if it is unavailable. |

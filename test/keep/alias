@@ -57,7 +57,6 @@ alias pypath='py -c "import sys; print(sys.executable)"'
 alias vpp='vim -u NONE --noplugins'
 alias v=ei
 
-alias gr='grep -irn'
 alias grep='grep --color=auto --ignore-case'
 alias fdi='fd -I'
 alias rgi='rg -u'
