@@ -323,6 +323,32 @@ function generate-lazy-completions()
 
 [ -e ~/.cache/lazy_shell_completions.sh ] && source ~/.cache/lazy_shell_completions.sh
 
+_ussh_completion() {
+  local cur="${COMP_WORDS[COMP_CWORD]}"
+  COMPREPLY=()
+  case "$COMP_CWORD" in
+    1)
+      COMPREPLY=( $(compgen -W "ph cert prod dev" -- "$cur") )
+      ;;
+    2)
+      case "${COMP_WORDS[1]}" in
+        cert) COMPREPLY=( $(compgen -W "h2 am as" -- "$cur") ) ;;
+        prod) COMPREPLY=( $(compgen -W "as la" -- "$cur") ) ;;
+      esac
+      ;;
+  esac
+}
+complete -o default -F _ussh_completion ussh
+
+_cluster_creds_completion() {
+  local cur="${COMP_WORDS[COMP_CWORD]}"
+  COMPREPLY=()
+  if [ "$COMP_CWORD" -eq 1 ]; then
+    COMPREPLY=( $(compgen -W "dev-01 dev-02 dev-06 cert-01 cert-02 cert-06 prod-01 prod-02 prod-06" -- "$cur") )
+  fi
+}
+complete -o default -F _cluster_creds_completion cluster-creds
+
 # fzf-completion
 if test -d ~/tmp/gclones/fzf-tab-completion; then
   source ~/tmp/gclones/fzf-tab-completion/bash/fzf-bash-completion.sh

@@ -117,10 +117,6 @@ pym() {
     local script="$1"
     shift
 
-    # Find Python executable
-    local PYTHON_EXE
-    command -v python3 &>/dev/null && PYTHON_EXE=python3 || PYTHON_EXE=python
-
     # Resolve absolute script path
     local abs_script
     abs_script=$(realpath "$script")
@@ -142,7 +138,7 @@ pym() {
     module_path="${module_path//\//.}"            # / -> .
 
     # Use absolute src root in PYTHONPATH
-    PYTHONPATH="$pkg_root:$PYTHONPATH" "$PYTHON_EXE" -m "$module_path" "$@"
+    PYTHONPATH="$pkg_root:${PYTHONPATH:-}" py -m "$module_path" "$@"
 }
 
 function ud ()
@@ -258,6 +254,29 @@ function killps()   # kill by process name
     then kill $sig $pid
     fi
   done
+}
+
+function kp() {
+  if [ "$#" -gt 0 ]; then
+    kill -9 "$@"
+    return
+  fi
+
+  if ! command -v fzf >/dev/null 2>&1; then
+    echo "kp: fzf is required when no PID is supplied." >&2
+    return 1
+  fi
+
+  local selected pid details status=0
+  selected=$(my_ps f | fzf --multi --header-lines=1 --header='Select processes to SIGKILL') || return
+  while IFS= read -r selected; do
+    read -r pid details <<< "$selected"
+    [[ "$pid" =~ ^[0-9]+$ ]] || continue
+    if ask "Kill process $pid ($details) with SIGKILL?"; then
+      kill -9 "$pid" || status=$?
+    fi
+  done <<< "$selected"
+  return "$status"
 }
 
 function iii()   # get current host related info
@@ -490,6 +509,28 @@ function gi()
       --exclude-dir=.{git,hg,svn} "${pattern}" ${def_loc}
   }
 
+function egi() {
+  if [ "$#" -eq 0 ]; then
+    echo "Usage: egi <rg-pattern> [path ...]" >&2
+    return 2
+  fi
+
+  local preview='sed -n "{2}p" {1}'
+  command -v bat >/dev/null 2>&1 &&
+    preview='bat --style=numbers --color=always --highlight-line {2} -- {1}'
+
+  local match file line rest
+  match=$(rg --line-number --no-heading --with-filename --smart-case --color=never -- "$@" |
+    fzf --delimiter=: \
+      --preview "$preview" \
+      --preview-window='up,60%,border-bottom,+{2}+3/3,~3') || return
+
+  file=${match%%:*}
+  rest=${match#*:}
+  line=${rest%%:*}
+  e "+${line}" "$file"
+}
+
 __imp_v()
 {
   # first argument is to decide mode
@@ -521,6 +562,24 @@ g()
   local first_arg="$([ -z "$1" ] && echo -n status || echo -n $1 )"
   shift
   case "$first_arg" in
+    cob)
+      local branch
+      branch=$(git for-each-ref --sort=-committerdate --format='%(refname:short)' refs/heads/ |
+        fzf --query="$*" --preview='git log --oneline --graph --decorate --color=always {}') || return
+      [ -n "$branch" ] || return 1
+      git checkout "$branch"
+      return
+      ;;
+    lli)
+      local selected commit
+      selected=$(git log --format='%h%x09%s' |
+        fzf --delimiter=$'\t' --with-nth=2.. --query="$*" \
+          --preview='git show --color=always {1}' --preview-window=right:60%) || return
+      [ -n "$selected" ] || return 1
+      commit=${selected%%$'\t'*}
+      git show "$commit"
+      return
+      ;;
     st) arg=(status)
       ;;
     co) arg=(checkout)
@@ -778,32 +837,58 @@ zd()
   fi
 }
 
+mkcd() {
+  if [ "$#" -ne 1 ]; then
+    echo "Usage: mkcd <directory>" >&2
+    return 2
+  fi
+  mkdir -p -- "$1" && cd -- "$1"
+}
+
+up() {
+  if [ "$#" -gt 1 ]; then
+    echo "Usage: up [levels]" >&2
+    return 2
+  fi
+  local levels="${1:-1}" i
+  if [[ ! "$levels" =~ ^[0-9]+$ ]]; then
+    echo "up: levels must be a non-negative integer." >&2
+    return 2
+  fi
+  for ((i = 0; i < levels; i++)); do
+    cd .. || return
+  done
+  pwd
+}
+
 # file finder; alias to the existing fuzzy file helper
 zf()
 {
-  zp "$@"
+  zp2 "$@"
 }
 
 function j()
 {
-  if [ -n "$1"  ]; then
-    export LAST_JJ_ARGS="$@"
+  if [ "$#" -gt 0 ]; then
+    LAST_JJ_ARGS=("$@")
   fi
 
-  ${LAST_JJ_ARGS[@]}
+  if [ "${#LAST_JJ_ARGS[@]}" -gt 0 ]; then
+    "${LAST_JJ_ARGS[@]}"
+  fi
 }
 
 function pt()
 {
-  if [ -n  "$1" ]; then
+  if [ "$#" -gt 0 ]; then
     if [ "$1" = "-cc" ]; then
-      export LAST_PYTEST_ARGS=
+      LAST_PYTEST_ARGS=()
     else
-      export LAST_PYTEST_ARGS="$@"
+      LAST_PYTEST_ARGS=("$@")
     fi
   fi
 
-  pytest ${LAST_PYTEST_ARGS[@]}
+  pytest "${LAST_PYTEST_ARGS[@]}"
 }
 
 dr() {
@@ -983,12 +1068,13 @@ function sr()
 
 function kl()
 {
-  local -a new_args=( $(state get kl "$@") )
+  local state_args
+  state_args=$(state get kl "$@") || return
+  local -a new_args=()
+  eval "new_args=( $state_args )"
   echo "kubectl ${new_args[@]}"
   kubectl "${new_args[@]}"
 }
-alias lk=kl
-
 function kc()
 {
   local print_info=0
@@ -1001,6 +1087,42 @@ function kc()
   kubectl "${__ns[@]}" $@
 }
 complete -o default -F __start_kubectl kc
+
+kns() {
+  if ! command -v fzf >/dev/null 2>&1; then
+    echo "kns: fzf is required." >&2
+    return 1
+  fi
+  local namespace
+  namespace=$(kubectl get namespaces -o custom-columns=:metadata.name --no-headers |
+    fzf --query="$*" --select-1 --exit-0) || return
+  [ -n "$namespace" ] || return 1
+  __ns=(-n "$namespace")
+  printf 'kc namespace set to %s\n' "$namespace"
+}
+
+_kc_pick_pod() {
+  if ! command -v fzf >/dev/null 2>&1; then
+    echo "_kc_pick_pod: fzf is required." >&2
+    return 1
+  fi
+  kc get pods -o custom-columns=:metadata.name --no-headers |
+    fzf --query="$*" --select-1 --exit-0
+}
+
+klog() {
+  local pod
+  pod=$(_kc_pick_pod "$@") || return
+  [ -n "$pod" ] || return 1
+  kc logs -f --tail=200 "$pod"
+}
+
+ksh() {
+  local pod
+  pod=$(_kc_pick_pod "$@") || return
+  [ -n "$pod" ] || return 1
+  kc exec -it "$pod" -- sh -c 'bash || sh'
+}
 
 function fixnix() {
   # put ~/bin first in the path as some older tools are used in nix which messes up things
@@ -1175,18 +1297,10 @@ function ae() {
   _activate_pyve "$@"
 }
 
-# environment run
-function er() {
-  _activate_pyve
-  if [ -n "$1" ]; then
-    python "$@"
-  fi
-}
-
-# Note: pr() shadows /usr/bin/pr (text formatting). Use `command pr` for the original.
-function pr() {
-  _activate_pyve
-  if [ -n "$1" ]; then
+# Activate a venv, then run Python; do not fall through on activation failure.
+function pye() {
+  _activate_pyve || return
+  if [ "$#" -gt 0 ]; then
     python "$@"
   fi
 }
@@ -1454,6 +1568,26 @@ function mr() {
         return 2
     fi
 
+    local backend
+    backend=$(_mux_backend) || return
+
+    case "$backend" in
+        tmux)
+            tmux split-window -h -c "$PWD" -- "$@"
+            ;;
+        zellij)
+            zellij run --direction right --cwd "$PWD" --close-on-exit -- "$@"
+            ;;
+        herdr)
+            hri "$@"
+            ;;
+        none)
+            "$@"
+            ;;
+    esac
+}
+
+_mux_backend() {
     local backend="${MUX_BACKEND:-auto}"
     if [ "$backend" = auto ]; then
         if [ -n "${TMUX:-}" ]; then
@@ -1468,26 +1602,48 @@ function mr() {
     fi
 
     case "$backend" in
-        tmux)
-            tmux split-window -h -c "$PWD" -- "$@"
-            ;;
-        zellij)
-            zellij run --direction right --cwd "$PWD" --close-on-exit -- "$@"
-            ;;
         herdr)
             if ! _in_herdr; then
                 echo "Error: MUX_BACKEND=herdr requires a Herdr session." >&2
                 return 1
             fi
-            hri "$@"
             ;;
-        none)
-            "$@"
-            ;;
+        tmux|zellij|none) ;;
         *)
             echo "Error: Invalid MUX_BACKEND '$backend'; use auto, tmux, zellij, herdr, or none." >&2
             return 2
             ;;
+    esac
+    printf '%s\n' "$backend"
+}
+
+function mrf() {
+    if [ $# -eq 0 ]; then
+        echo "Usage: mrf <command> [args ...]" >&2
+        return 2
+    fi
+    local backend
+    backend=$(_mux_backend) || return
+    case "$backend" in
+        tmux) tmux popup -d '#{pane_current_path}' -E -- "$@" ;;
+        zellij) zellij run --floating --cwd "$PWD" --close-on-exit -- "$@" ;;
+        herdr) hrf "$@" ;;
+        none) "$@" ;;
+    esac
+}
+
+function mrn() {
+    if [ $# -eq 0 ]; then
+        echo "Usage: mrn <command> [args ...]" >&2
+        return 2
+    fi
+    local backend
+    backend=$(_mux_backend) || return
+    case "$backend" in
+        tmux) tmux new-window -c "$PWD" -- "$@" ;;
+        zellij) zellij action new-tab --cwd "$PWD" --close-on-exit -- "$@" ;;
+        herdr) hn "$@" ;;
+        none) "$@" ;;
     esac
 }
 
@@ -1495,6 +1651,18 @@ function me() {
     local editor=vim
     command -v nvim >/dev/null 2>&1 && editor=nvim
     mr "$editor" "$@"
+}
+
+function mef() {
+    local editor=vim
+    command -v nvim >/dev/null 2>&1 && editor=nvim
+    mrf "$editor" "$@"
+}
+
+function men() {
+    local editor=vim
+    command -v nvim >/dev/null 2>&1 && editor=nvim
+    mrn "$editor" "$@"
 }
 
 ##### unified multiplexer helpers }}
@@ -1547,6 +1715,49 @@ function gs()
   done
 
   gcloud storage "$subcommand" "${processed_args[@]}"
+}
+
+gwu() {
+  gcw-tunnel-up "$@"
+}
+
+gwd() {
+  gcw-tunnel-down "$@"
+}
+
+gws() {
+  local pid=""
+  local status=0
+
+  if [ -n "${GCW_PID_FILE:-}" ] && [ -r "$GCW_PID_FILE" ]; then
+    read -r pid < "$GCW_PID_FILE"
+  fi
+  if [[ "$pid" =~ ^[0-9]+$ ]] && kill -0 "$pid" 2>/dev/null; then
+    printf 'Tunnel process: running (PID %s)\n' "$pid"
+  else
+    printf 'Tunnel process: not running\n'
+    status=1
+  fi
+
+  if command -v ss >/dev/null 2>&1; then
+    if ss -H -ltn 'sport = :2022' | command grep -q .; then
+      printf 'Port 2022: listening\n'
+    else
+      printf 'Port 2022: not listening\n'
+      status=1
+    fi
+  else
+    echo "gws: ss is required to check port 2022." >&2
+    status=1
+  fi
+
+  if [ -n "${GCW_LOG_FILE:-}" ] && [ -r "$GCW_LOG_FILE" ]; then
+    printf '\nLast 5 log lines (%s):\n' "$GCW_LOG_FILE"
+    tail -n 5 -- "$GCW_LOG_FILE"
+  else
+    echo "Tunnel log: unavailable"
+  fi
+  return "$status"
 }
 
 lscmd() {

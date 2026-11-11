@@ -34,6 +34,8 @@ Prefer these for everyday use across tmux, Zellij, and Herdr.
 |---|---|
 | `me [files/editor-options ...]` | Open Neovim, or Vim if unavailable, in a side-by-side split. |
 | `mr command [args ...]` | Run an executable in a side-by-side split. |
+| `mef [files ...]` / `mrf command [args ...]` | Open the editor or run a command in a floating pane/popup. |
+| `men [files ...]` / `mrn command [args ...]` | Open the editor or run a command in a new window/tab. |
 
 Both preserve the current directory. Outside a multiplexer they run in the
 current terminal. Detection prefers **tmux, then Zellij, then Herdr**.
@@ -53,6 +55,7 @@ MUX_BACKEND=none me notes.txt
 
 `mr` takes an executable and separate arguments, not a shell expression. Use an
 explicit shell for pipelines, redirection, shell functions, or aliases.
+`mrf` and `mrn` use the same backend selection and argument-preserving behavior.
 
 ### Backend-specific helpers
 
@@ -117,6 +120,7 @@ From `bashrc2`, unless noted otherwise.
 | `fz [fzf-options ...]` | `fzf` with a `bat` preview, or `head` if `bat` is unavailable. |
 | `zp [query]` | Pick a file using `fd` and `fzf`; a query enables automatic selection of a single match. |
 | `zp2 [query]` | Similar picker; excludes common generated folders and echoes the query if nothing is selected. |
+| `egi pattern [paths ...]` | Search with `rg`, choose a result in `fzf` with a line preview, and open it at that line in `e`. |
 | `le [file/expression ...]` | `lnav`: open an existing file, or pass non-file arguments as an expression with `-e`. Defined only when `lnav` is installed. |
 
 GUI editor helpers use the custom Vim `RemoteOpenMod*` commands, with terminal
@@ -136,7 +140,9 @@ existing paths; an FZF query returns a single selected target.
 | `d -` | Return to the previous directory. |
 | `dn [index]` | List numbered directories, or `cd` to an index. |
 | `zd [directory/query]` | Change directly to an existing directory, or choose one with `fd`/`find` and `fzf`. |
-| `zf [query]` | Pick a file with the existing `zp` helper; a query enables auto-selection of a single match. |
+| `zf [query]` | Pick a file with `zp2`, excluding common generated folders; `zp` remains available for unrestricted searches. |
+| `mkcd directory` | Create the directory and its parents, then change into it. |
+| `up [levels]` | Change up a directory; defaults to one level and prints the destination. |
 | `lfd [fd-options ...]` | Find directories with `fd -I`, select with `fzf`, then open `lf`. |
 | `lfr` | `cr lf` |
 | `cr [command args ...]` | With no arguments, go to the Git root. Otherwise execute there in a subshell, preserving arguments. Falls back to the current directory. |
@@ -152,12 +158,17 @@ existing paths; an FZF query returns a single selected target.
 | `gib pattern [paths ...]` | Like `gi`, without suppressing binary matches. |
 | `fngrep pattern` | Find loaded functions by name substring or body regex using `rg`. |
 | `g [subcommand args ...]` | Git wrapper; defaults to `status`. Abbreviations listed below. |
+| `g cob [query]` | Fuzzy-select a local branch, ordered by recent commit, and check it out. |
+| `g lli [query]` | Browse commits with a `git show` preview, then display the selected diff. |
 | `pc [args ...]` | Run pre-commit tooling: repository-specific `pre-commit`, otherwise `prek`, then `pre-commit`. |
 | `dr image [entrypoint] [-v host[:container]] [command ...]` | Interactive disposable Docker container; supports entrypoint override, volumes, nearest `.env`, and an optional GCP credential mount. `dr -h` shows examples; no arguments repeats the previous invocation. |
 | `gs [subcommand args ...]` | `gcloud storage` wrapper; adds `gs://` to non-option, non-local-path arguments without a storage prefix. Checks bucket reachability for `rm`/`rsync`. |
-| `kl [args ...]` | Get arguments from `state get kl`, print and execute `kubectl`. |
+| `kl [args ...]` | Merge remembered and new arguments with `state get kl`, then print and execute `kubectl` while preserving argument boundaries. |
 | `kc [-i] [-n namespace] [args ...]` | `kubectl` with a remembered namespace; initial default is `stai-snd1-fulf`. `-i` prints the command. |
-| `state [args ...]` | `python ~/bin/state2.py "$@"` |
+| `kns [query]` | Fuzzy-select a namespace and store it as `kc`'s current namespace. |
+| `klog [query]` | Fuzzy-select a pod in the current `kc` namespace and follow its logs, tailing 200 lines. |
+| `ksh [query]` | Fuzzy-select a pod and run an interactive shell in it. |
+| `state [args ...]` | `python ~/bin/state2.py "$@"`; `state get` prints shell-quoted arguments for safe replay. |
 | `stateclear [args ...]` | No arguments: `state list`; otherwise `state clear`. |
 | `sr command [args ...]` | Show and clear saved state for a command; execute it if further arguments are supplied. |
 
@@ -180,18 +191,19 @@ Other `g` subcommands pass through to Git.
 | Command | Main use / definition |
 |---|---|
 | `py [args ...]` | Prefer `py_launcher`, then `python3`, then `python`; report an error if none exists. |
-| `pym script.py [args ...]` | Find an ancestor named `src`, add it to `PYTHONPATH`, and run the script as a dotted module with `python -m`. |
+| `pym script.py [args ...]` | Find an ancestor named `src`, add it to `PYTHONPATH`, and run the script as a dotted module with `py -m`. |
 | `ae [venv-name/path]` | Activate a venv: explicit path first, then search upward, then global fallbacks (`~/v312`, `~/.virtualenvs/main`). Without a name, searches `.venv`, `venv`, and a unique `venv_*`. |
-| `er [python-args ...]` | Activate a venv, then run `python` if arguments were supplied. |
-| `pr [python-args ...]` | Same as `er`; shadows Unix `pr` (use `command pr` for the original). |
+| `pye [python-args ...]` | Activate a venv, then run Python if arguments were supplied; stops if activation fails. |
 | `ipy [args ...]` | Run installed `ipython`, or `$DEFAULT_PYENV/ipython` (default directory `~/v312/bin`). |
 | `pt [pytest-args ...]` | Remember arguments and run `pytest`; no arguments repeats them. `pt -cc` clears remembered arguments and runs pytest. |
 | `j [command args ...]` | Remember and execute a command; no arguments repeats it. Despite its name, this does not automatically invoke `just`. |
 | `wk [args ...]` | `py "${CONFIG_HOME}/wk_core.py" "$@"`; Python command dispatcher configured through `~/.wk_config.toml` (Python 3.11+). |
 | `irr [args ...]` | `wk run-irops "$@"` |
 
-`er`/`pr` currently continue after activation failure. `j`, `pt`, and `dr` store
-previous arguments as text, so replay is not suitable for complex quoting.
+`j`, `pt`, and `dr` keep repeat arguments in arrays for the current shell, so
+argument boundaries and embedded spaces are preserved. `state get` shell-quotes
+its output for wrappers such as `kl`. No helper automatically creates a virtual
+environment.
 
 ## Shell, environment, and system utilities
 
@@ -209,6 +221,7 @@ previous arguments as text, so replay is not suitable for complex quoting.
 | `my_ps [ps-options ...]` | `ps $@ -u $USER -o pid,%cpu,%mem,bsdtime,command` |
 | `pp [regex]` | Filter `my_ps f` output; default regex matches everything. |
 | `killps [-SIGNAL] pattern` | Find matching processes owned by the user and ask before signaling each; default signal is TERM. |
+| `kp [PID ...]` | With PIDs, send SIGKILL directly; with no PIDs, choose processes with `fzf` and confirm each kill. |
 | `lscmd [pattern]` | List command names matching a Bash glob (defaults to `*`); omits `.dll` commands and warns when multiple arguments are received or the pattern matches a local path (`bashrc2`). |
 | `iii` | Print host, users, date, uptime, memory, and IP information; expects an external `my_ip` helper. |
 | `repeat count command ...` | Evaluate command text repeatedly. |
@@ -216,6 +229,8 @@ previous arguments as text, so replay is not suitable for complex quoting.
 | `ddo command files ...` | Evaluate the command separately for each file in background subshells. |
 | `log [ERROR/WARN/INFO/DEBUG] message` | Timestamped colored logging controlled by `LOG_LEVEL` (0-3; default 2). |
 | `mtimer label ...` | Startup timing output when `MTIMER_ENABLED=1`; disabled by default. |
+| `gwu` / `gwd` | Short aliases for the machine-local `gcw-tunnel-up` and `gcw-tunnel-down` helpers. |
+| `gws` | Show tunnel PID status, whether local port 2022 is listening, and the last five log lines. |
 
 Functions that use `eval` interpret shell syntax; do not pass untrusted text.
 Quote `lscmd` patterns to prevent shell filename expansion, e.g. `lscmd 'vi*'`
@@ -228,7 +243,6 @@ definitions, not separate executable scripts.
 
 | Alias | Expansion |
 |---|---|
-| `kp` | `kill -9` |
 | `mv` | `mv -i` |
 | `l` | `eza` |
 | `la` | `eza -a` |
@@ -283,9 +297,8 @@ definitions, not separate executable scripts.
 | `jdr` | `just docker-run` |
 | `7z` | Conditional fallback to `7za`, then `7z.exe`, if `7z` is unavailable. |
 | `z`, `zi` | Fallback aliases to `d` when Zoxide initialization is skipped (`bashrc2`). |
-| `lk` | `kl` (`bashrc2`). |
-
-`kp` force-kills without confirmation, and `r` re-executes a history command.
+`kp` requires confirmation when selecting processes interactively; explicitly
+supplied PIDs are still force-killed. `r` re-executes a history command.
 `grep` is case-insensitive by default; use `command grep` to bypass the alias.
 
 ## Windows/WSL helpers
@@ -303,7 +316,6 @@ path converters such as `wslpath`, `cygpath`, or the external `wpath` command.
 | `tc [left-path [right-path]]` | Open Total Commander; fall back to Explorer if it is unavailable. |
 | `tcr [path]` | Open the path on Total Commander's right side; defaults to `.`. |
 | `bc4 file1 file2 [options ...]` | Open Beyond Compare 4 with converted Windows paths. |
-| `c` | Alias: `command`. |
 | `ls` | Alias: `ls --color`. |
 | `vsd` | Conditional alias: `/conda/envs/dvc/bin/vd`. |
 
@@ -318,7 +330,7 @@ omitted.
 | Command | Main use / definition |
 |---|---|
 | `ms [args ...]` | `wk ms "$@"` |
-| `pm script.py [args ...]` | Convert slashes to dots, remove `.py`, and invoke external `p -m module`. |
+| `pm script.py [args ...]` | Delegate to `pym`: locate an ancestor `src` directory and run the script as a dotted module using the configured `py` resolver. |
 | `ppc [-c]` | Add service/repository paths to `PYTHONPATH`, deduplicate, and print before/after values. `-c` clears the old path first; includes extra paths for `scenario_data_collector`. |
 | `ussh [environment [target]] [ssh-args ...]` | Connect through `ngp gce ssh` with environment-specific profile, role, and host selection. Selectors include `ph`, `cert` (`h2`, `am`, `as`), `prod` (`as`, `la`), and `dev`; a remaining argument overrides the host. |
 | `gcp-env` | Export repository authentication variables from the existing Nexus credential variables. |
@@ -329,10 +341,12 @@ omitted.
 | `add_s2_paths` | Append existing configured tool directories to `PATH`, then deduplicate; called automatically by the actual local file. |
 | `p1` | Alias: `~/v311/bin/python`. |
 
-The checked-in [bashrc.local](bashrc.local) is a separate example: it defines
-`pm`, `ppythonpathadd` (add local/service/Git-root/`cmnpy` paths), `tools_init`
-(source a machine-specific tools initializer), and an empty `ussh` placeholder.
+The checked-in [bashrc.local](bashrc.local) is a separate example: the former
+`pm` definition is commented out, and it defines `ppythonpathadd`
+(add local/service/Git-root/`cmnpy` paths), `tools_init` (source a machine-specific
+tools initializer), and an empty `ussh` placeholder.
 That placeholder is **not** the `ussh` loaded by your current local configuration.
+Completion for `ussh` and `cluster-creds` is defined in `setup_completion.sh`.
 
 ## Internal and completion helpers
 

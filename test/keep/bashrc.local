@@ -1,15 +1,14 @@
-
 command -v ngp >& /dev/null  || export PATH=${PATH}:/home/sabre/src/SABRE2/sabre2/.sabre2/bin
 
-function pm()
-{
-  # assume first argument is python file
-  file=$1
-  shift
-  file=${file//\//.}
-  file=${file/.py/}
-  p -m ${file} "$@"
-}
+# function pm()
+# {
+#   # assume first argument is python file
+#   file=$1
+#   shift
+#   file=${file//\//.}
+#   file=${file/.py/}
+#   p -m ${file} "$@"
+# }
 
 function ppythonpathadd()
 {
