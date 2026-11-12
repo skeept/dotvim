@@ -12,6 +12,7 @@ alias hi=history
 alias passwd=yppasswd
 
 alias co='command'
+alias kp9='kp -9'
 alias cf='showncopy.py'
 alias cls="clear;date"
 

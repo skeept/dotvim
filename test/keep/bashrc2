@@ -257,23 +257,57 @@ function killps()   # kill by process name
 }
 
 function kp() {
+  local signal=TERM signal_label signal_name query selected pid details status=0
+
   if [ "$#" -gt 0 ]; then
-    kill -9 "$@"
+    if [ "$1" = "--" ]; then
+      shift
+    elif [[ "$1" == -* ]]; then
+      signal=${1#-}
+      if [ -z "$signal" ] || ! builtin kill -l "$signal" >/dev/null 2>&1; then
+        echo "Usage: kp [-SIGNAL] [PID|process-query]" >&2
+        return 2
+      fi
+      shift
+    fi
+  fi
+
+  if [[ "$signal" =~ ^[0-9]+$ && ! "$signal" =~ [1-9] ]]; then
+    echo "kp: signal 0 cannot be used to terminate a process." >&2
+    return 2
+  fi
+  signal_label=$(builtin kill -l "$signal" 2>/dev/null) || {
+    echo "kp: invalid signal '$signal'." >&2
+    return 2
+  }
+  if [[ "$signal_label" =~ ^[0-9]+$ ]]; then
+    signal_label=$(builtin kill -l "$signal_label" 2>/dev/null) || return 2
+  fi
+  signal_label=${signal_label#SIG}
+  signal_name="SIG${signal_label}"
+
+  if [ "$#" -eq 1 ] && [[ "$1" =~ ^[0-9]+$ ]]; then
+    if [[ ! "$1" =~ [1-9] ]]; then
+      echo "kp: PID must be greater than zero." >&2
+      return 2
+    fi
+    builtin kill -s "$signal" "$1"
     return
   fi
 
   if ! command -v fzf >/dev/null 2>&1; then
-    echo "kp: fzf is required when no PID is supplied." >&2
+    echo "kp: fzf is required when selecting processes." >&2
     return 1
   fi
 
-  local selected pid details status=0
-  selected=$(my_ps f | fzf --multi --header-lines=1 --header='Select processes to SIGKILL') || return
+  query="$*"
+  selected=$(my_ps f | fzf --multi --header-lines=1 \
+    --header="Select processes to send $signal_name" --query="$query") || return
   while IFS= read -r selected; do
     read -r pid details <<< "$selected"
     [[ "$pid" =~ ^[0-9]+$ ]] || continue
-    if ask "Kill process $pid ($details) with SIGKILL?"; then
-      kill -9 "$pid" || status=$?
+    if ask "Send $signal_name to process $pid ($details)?"; then
+      builtin kill -s "$signal" "$pid" || status=$?
     fi
   done <<< "$selected"
   return "$status"
