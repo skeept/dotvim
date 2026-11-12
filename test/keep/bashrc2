@@ -1419,11 +1419,18 @@ fi
 # 1. Run in a new Window (Equivalent to 'zr' - Zellij Run)
 # Usage: tn <command>
 function tn() {
-    local args
-    # If $1 exists, set up the name and command; otherwise, empty array.
-    [ -n "$1" ] && args=("-n" "$1" "--" "$@") || args=()
+    if [ $# -eq 0 ]; then
+        echo "Usage: tn <command> [args ...]" >&2
+        return 2
+    fi
 
-    tmux new-window "${args[@]}"
+    local backend
+    backend=$(_mux_backend) || return
+    if [ "$backend" = tmux ]; then
+        tmux new-window -c "$PWD" -n "$1" -- "$@"
+    else
+        mrn "$@"
+    fi
 }
 
 # 2. Run Floating / Popup (Equivalent to 'zrf' - Run Floating)
@@ -1443,14 +1450,13 @@ function trf() {
 # 3. Run In-Place / Split (Equivalent to 'zri' - Run In-place)
 # Usage: tri <command>
 function tri() {
-    # -h splits horizontally (side-by-side), remove -h for vertical
-    tmux split-window -h -- "$@"
+    mr "$@"
 }
 
-# 4. Edit in new Window (Equivalent to 'ze' - Edit)
+# 4. Edit in a new tab/window using the active multiplexer when available.
 # Usage: te <file>
 function te() {
-    tmux new-window  -- nvim "$@"
+    men "$@"
 }
 
 # 5. Edit Floating (Equivalent to 'zef' - Edit Floating)
@@ -1466,7 +1472,7 @@ function tef() {
 # 6. Edit In-Place / Split (Equivalent to 'zei')
 # Usage: tei <file>
 function tei() {
-    tmux split-window -h -- "nvim" "$@"
+    me "$@"
 }
 
 tlf() {

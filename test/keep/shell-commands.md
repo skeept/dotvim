@@ -36,6 +36,7 @@ Prefer these for everyday use across tmux, Zellij, and Herdr.
 | `mr command [args ...]` | Run an executable in a side-by-side split. |
 | `mef [files ...]` / `mrf command [args ...]` | Open the editor or run a command in a floating pane/popup. |
 | `men [files ...]` / `mrn command [args ...]` | Open the editor or run a command in a new window/tab. |
+| `te [files ...]` | Convenience wrapper for `men`; opens in the current terminal outside a multiplexer. |
 
 Both preserve the current directory. Outside a multiplexer they run in the
 current terminal. Detection prefers **tmux, then Zellij, then Herdr**.
@@ -57,17 +58,18 @@ MUX_BACKEND=none me notes.txt
 explicit shell for pipelines, redirection, shell functions, or aliases.
 `mrf` and `mrn` use the same backend selection and argument-preserving behavior.
 
-### Backend-specific helpers
+### Backend-specific and compatibility helpers
 
-These remain available when you want an explicit backend or a different layout.
+These remain available for explicit tmux layouts or as familiar `t*` wrappers.
+`tn`, `tri`, and `tei` use the unified multiplexer helpers. `tn` preserves the
+command name as the tmux window name.
 
-| tmux command | Main use / definition |
+| `t*` command | Main use / definition |
 |---|---|
-| `tn [command args ...]` | New window; names it after the command when supplied. |
-| `tri command [args ...]` | `tmux split-window -h -- "$@"` |
+| `tn command [args ...]` | New tab/window via `mrn`; tmux names it after the command. Outside a multiplexer, runs in the current terminal. |
+| `tri command [args ...]` | `mr` side-by-side split; runs locally outside a multiplexer. |
 | `trf command [args ...]` | Popup in tmux; run locally otherwise. |
-| `te [files ...]` | `tmux new-window -- nvim "$@"` |
-| `tei [files ...]` | `tmux split-window -h -- nvim "$@"` |
+| `tei [files ...]` | `me` in a side-by-side split using the available editor. |
 | `tef [files ...]` | Neovim in a 90% by 90% popup; run locally outside tmux. |
 | `tlf [dir1 [dir2]]` | Dual-pane `lf` window/session; directories default to the current directory. Tab switches panes; `q` closes the window. Uses `$LF_CONFIG_HOME/lf/lfrc`. |
 
