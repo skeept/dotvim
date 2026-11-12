@@ -193,9 +193,7 @@ export RIPGREP_CONFIG_PATH=$HOME/.ripgreprc
 export LF_CONFIG_HOME="${CONFIG_HOME}"
 export STARSHIP_LOG=error
 
-#----------------
-# a few fun ones
-#----------------
+#================== Terminal and file display =================================
 
 function xtitle ()
 {
@@ -210,9 +208,7 @@ function ll() {
   fi
 }
 
-#-----------------------------------
-# File & strings related functions:
-#-----------------------------------
+#================== File search =================================================
 
 function ff() { local pat=$1; shift; find . -iname '*'${pat}'*' $@; }
 function ffe()
@@ -231,9 +227,7 @@ function ffe()
   fi
 }
 
-#-----------------------------------
-# Process/system related functions:
-#-----------------------------------
+#================== Process inspection and signaling ===========================
 
 function my_ps() { ps $@ -u $USER -o pid,%cpu,%mem,bsdtime,command ; }
 function pp() { my_ps f | awk '!/awk/ && $0~var' var=${1:-".*"} ; }
@@ -328,7 +322,7 @@ function iii()   # get current host related info
 }
 
 
-# Misc utilities:
+#================== General shell helpers ======================================
 
 function repeat()       # repeat n times command
 {
@@ -359,6 +353,8 @@ function ddo() #try to do something with every file passed on the command line
     eval "($command $file &)"
   done
 }
+
+#================== Environment and PATH =======================================
 
 function path ( )
 {
@@ -399,6 +395,8 @@ function gtp()
   GIT_PS1_SHOWDIRTYSTATE=1
   PS1="[\h] \W $(__git_ps1) > "
 }
+
+#================== Directory bookmarks ========================================
 
 ## d imp {{{
 __d_add_folder()
@@ -519,6 +517,8 @@ dn()
 }
 ## d imp }}}
 
+#================== Search and Git =============================================
+
 function gi()
 {
   local pattern=$1
@@ -565,6 +565,23 @@ function egi() {
   e "+${line}" "$file"
 }
 
+function fngrep() {
+  if [ -z "$1" ]; then
+    echo "Usage: fngrep <pattern>" >&2
+    return 1
+  fi
+
+  for func in $(compgen -A function); do
+    if [[ "$func" == *"$1"* ]]; then
+      echo "$func"
+      continue
+    fi
+    declare -f "$func" | rg -q "$1" && echo "$func"
+  done
+}
+
+#================== GUI editor integration =====================================
+
 __imp_v()
 {
   # first argument is to decide mode
@@ -590,6 +607,8 @@ vs()
 {
   __imp_v S "$@"
 }
+
+#================== Git shortcuts and hooks ====================================
 
 g()
 {
@@ -665,6 +684,8 @@ pc() {
     fi
 }
 
+#================== Work/project utilities =====================================
+
 first_alternative()
 {
   for cand in "$@"; do
@@ -702,6 +723,8 @@ copy-static()
   python "${copy_py}" -i "${static_f}" $@
 }
 fi
+
+#================== Fuzzy file selection and editor targeting =================
 
 fz()
 {
@@ -784,6 +807,8 @@ resolve_editor_target() {
     return 0
 }
 
+#================== Editor launchers ===========================================
+
 function ve() {
     resolve_editor_target "$@" && __imp_v X "${EDITOR_TARGETS[@]}"
 }
@@ -846,6 +871,8 @@ function nqq() {
 }
 ### NVIM END
 
+#================== File and directory navigation =============================
+
 # cd to a nested folder
 zd()
 {
@@ -895,11 +922,24 @@ up() {
   pwd
 }
 
+function lfd() {
+  # run lf searching for dirs
+  local dir
+  dir=$(fd -I --type d "$@" | fzf --select-1 --exit-0)
+  lf "${dir}"
+}
+
+function lfr() {
+  cr lf
+}
+
 # file finder; alias to the existing fuzzy file helper
 zf()
 {
   zp2 "$@"
 }
+
+#================== Repeatable command helpers =================================
 
 function j()
 {
@@ -923,6 +963,28 @@ function pt()
   fi
 
   pytest "${LAST_PYTEST_ARGS[@]}"
+}
+
+#================== Docker ======================================================
+
+# Search for a .env file from current dir up to Git repo root
+function _find_dotenv() {
+  local dir="$PWD"
+  local rel=".env"
+  local repo_root
+  repo_root="$(git rev-parse --show-toplevel 2>/dev/null)" || repo_root="/"
+
+  while [ "$dir" != "/" ]; do
+    if [ -f "$dir/.env" ]; then
+      echo "${rel}"
+      return 0
+    fi
+    [ "$dir" = "$repo_root" ] && break
+    dir="$(dirname "$dir")"
+    rel="../${rel}"
+  done
+
+  return 1
 }
 
 dr() {
@@ -1030,21 +1092,7 @@ EOF
     #"${command_args[@]}"
 }
 
-
-fngrep() {
-  if [ -z "$1" ]; then
-    echo "Usage: fngrep <pattern>" >&2
-    return 1
-  fi
-
-  for func in $(compgen -A function); do
-    if [[ "$func" == *"$1"* ]]; then
-      echo "$func"
-      continue
-    fi
-    declare -f "$func" | rg -q "$1" && echo "$func"
-  done
-}
+#================== Clipboard and shell introspection ===========================
 
 pwc() {
   local current_dir
@@ -1059,6 +1107,8 @@ pwc() {
   printf "%s\n" "$current_dir"
 }
 
+#================== Directory-jump integration ================================
+
 if { type zoxide && ! type zi; } >& /dev/null ; then
   _ZO_DOCTOR=0
   #export _ZO_DATA_DIR="${HOME}/.sabre2/cache/zoxide"
@@ -1070,9 +1120,11 @@ if { type zoxide && ! type zi; } >& /dev/null ; then
 
   eval "$(zoxide init bash)"
 else
-  alias z=d
-  alias zi=d
+  z() { d "$@"; }
+  zi() { d "$@"; }
 fi
+
+#================== Persistent command state and Kubernetes =====================
 
 function state()
 {
@@ -1158,6 +1210,8 @@ ksh() {
   kc exec -it "$pod" -- sh -c 'bash || sh'
 }
 
+#================== PATH and repository navigation =============================
+
 function fixnix() {
   # put ~/bin first in the path as some older tools are used in nix which messes up things
   export PATH=${HOME}/bin:${HOME}/bin/links:$PATH
@@ -1241,10 +1295,6 @@ function rr()
 #   fi
 # }
 
-function lfr() {
-  cr lf
-}
-
 # if [ -x "$(command -v nvim)" ] && nvim -h >& /dev/null; then
 if [ -x "$(command -v lnav)" ]; then
   function le() {
@@ -1257,6 +1307,8 @@ if [ -x "$(command -v lnav)" ]; then
     fi
   }
 fi
+
+#================== Python environments and launchers ==========================
 
 _activate_pyve () {
     local name="${1:-}"
@@ -1345,33 +1397,7 @@ function ipy() {
   "$cmd" "$@"
 }
 
-function lfd() {
-  # run lf searching for dirs
-  # local query="${1:-}"  # Default to empty if not provided
-  local dir
-  dir=$(fd -I --type d "$@" | fzf --select-1 --exit-0)
-  lf "${dir}"
-}
-
-# Search for a .env file from current dir up to Git repo root
-function _find_dotenv() {
-  local dir="$PWD"
-  local rel=".env"
-  local repo_root
-  repo_root="$(git rev-parse --show-toplevel 2>/dev/null)" || repo_root="/"
-
-  while [ "$dir" != "/" ]; do
-    if [ -f "$dir/.env" ]; then
-      echo "${rel}"
-      return 0
-    fi
-    [ "$dir" = "$repo_root" ] && break
-    dir="$(dirname "$dir")"
-    rel="../${rel}"
-  done
-
-  return 1  # Not found
-}
+#================== Shell history integration ==================================
 
 if [ -z "${FORCE_ONLY_ONE_EVAL_ATUIN+x}" ]; then
   # atuin related configs
@@ -1385,6 +1411,8 @@ if [ -z "${FORCE_ONLY_ONE_EVAL_ATUIN+x}" ]; then
   fi
   # export FORCE_ONLY_ONE_EVAL_ATUIN=1
 fi
+
+#================== Multiplexer integrations ===================================
 
 ##### tmux utility functions {{
 
@@ -1700,6 +1728,8 @@ function men() {
 }
 
 ##### unified multiplexer helpers }}
+
+#================== Cloud storage and workstation tunnels ======================
 
 function gs()
 {
