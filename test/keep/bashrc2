@@ -251,7 +251,7 @@ function killps()   # kill by process name
 }
 
 function kp() {
-  local signal=TERM signal_label signal_name query selected pid details status=0
+  local signal=TERM signal_label signal_name query selected pid status=0
 
   if [ "$#" -gt 0 ]; then
     if [ "$1" = "--" ]; then
@@ -293,16 +293,13 @@ function kp() {
     echo "kp: fzf is required when selecting processes." >&2
     return 1
   fi
-
   query="$*"
   selected=$(my_ps f | fzf --multi --header-lines=1 \
     --header="Select processes to send $signal_name" --query="$query") || return
   while IFS= read -r selected; do
-    read -r pid details <<< "$selected"
+    read -r pid _ <<< "$selected"
     [[ "$pid" =~ ^[0-9]+$ ]] || continue
-    if ask "Send $signal_name to process $pid ($details)?"; then
-      builtin kill -s "$signal" "$pid" || status=$?
-    fi
+    builtin kill -s "$signal" "$pid" || status=$?
   done <<< "$selected"
   return "$status"
 }

@@ -223,7 +223,7 @@ environment.
 | `my_ps [ps-options ...]` | `ps $@ -u $USER -o pid,%cpu,%mem,bsdtime,command` |
 | `pp [regex]` | Filter `my_ps f` output; default regex matches everything. |
 | `killps [-SIGNAL] pattern` | Find matching processes owned by the user and ask before signaling each; default signal is TERM. |
-| `kp [-SIGNAL] [PID|query]` | Default signal is SIGTERM. A numeric PID is signaled directly; otherwise, use the argument as the initial `fzf` query and confirm each selected process. |
+| `kp [-SIGNAL] [PID|query]` | Default signal is SIGTERM. A numeric PID is signaled directly; otherwise, use the argument as the initial `fzf` query and signal selected processes without an extra prompt. |
 | `kp9 [PID|query]` | Alias for `kp -9` (SIGKILL). |
 | `lscmd [pattern]` | List command names matching a Bash glob (defaults to `*`); omits `.dll` commands and warns when multiple arguments are received or the pattern matches a local path (`bashrc2`). |
 | `iii` | Print host, users, date, uptime, memory, and IP information; expects an external `my_ip` helper. |
@@ -300,9 +300,9 @@ definitions, not separate executable scripts.
 | `jdr` | `just docker-run` |
 | `7z` | Conditional fallback to `7za`, then `7z.exe`, if `7z` is unavailable. |
 | `z`, `zi` | Fallback aliases to `d` when Zoxide initialization is skipped (`bashrc2`). |
-`kp` requires confirmation when selecting processes interactively; explicitly
-supplied PIDs are signaled directly. Use `kp9` for SIGKILL. `r` re-executes a
-history command.
+`kp` signals selected processes immediately after `fzf` exits; use Escape to
+cancel. Explicitly supplied PIDs are also signaled directly. Use `kp9` for
+SIGKILL. `r` re-executes a history command.
 `grep` is case-insensitive by default; use `command grep` to bypass the alias.
 
 ## Windows/WSL helpers
