@@ -1916,57 +1916,54 @@ pick-copilot-model() {
                 converted_model=$(echo "$selected_model" | sed 's/-\([0-9]\)-\([0-9]\)$/-\1.\2/')
                 selected_model=$converted_model
             fi
-            export COPILOT_PROVIDER_TYPE=anthropic
+            COPILOT_PICKED_PROVIDER_TYPE=anthropic
         elif [[ "$selected_model" =~ ^gemini- ]]; then
-            export COPILOT_PROVIDER_TYPE=google
+            COPILOT_PICKED_PROVIDER_TYPE=google
         else
-            export COPILOT_PROVIDER_TYPE=openai
+            COPILOT_PICKED_PROVIDER_TYPE=openai
         fi
 
-        # 4. Export environment variables
-        export COPILOT_MODEL="$selected_model"
-        echo "COPILOT_PROVIDER_TYPE : $COPILOT_PROVIDER_TYPE"
-        echo "COPILOT_MODEL         : $COPILOT_MODEL"
+        COPILOT_PICKED_MODEL=$selected_model
+        echo "COPILOT_PROVIDER_TYPE : $COPILOT_PICKED_PROVIDER_TYPE"
+        echo "COPILOT_MODEL         : $COPILOT_PICKED_MODEL"
     else
         echo "No model selected." >&2
         return 1
     fi
 }
 
-copilot-new() {
-    # Call your interactive picker
+copilot-launch() {
+    local resume=$1
+    shift
     pick-copilot-model || return $?
 
-    # If a model was successfully selected, start the CLI
-    if [ -n "$COPILOT_MODEL" ]; then
-        if [[ "$COPILOT_MODEL" == gpt-* ]]; then
-            local COPILOT_PROVIDER_WIRE_API=responses
-            export COPILOT_PROVIDER_WIRE_API
-        fi
-        printf '%q' gh
-        printf ' %q' copilot -- --model "$COPILOT_MODEL" "$@"
-        printf '\n'
-        gh copilot -- --model "$COPILOT_MODEL" "$@"
+    local COPILOT_MODEL=$COPILOT_PICKED_MODEL
+    local COPILOT_PROVIDER_TYPE=$COPILOT_PICKED_PROVIDER_TYPE
+    local COPILOT_PROVIDER_BASE_URL="${LLM_GATEWAY_URL:-${COPILOT_PROVIDER_BASE_URL:-}}"
+    local COPILOT_PROVIDER_API_KEY="${LLM_GATEWAY_TOKEN:-${COPILOT_PROVIDER_API_KEY:-}}"
+    export COPILOT_MODEL COPILOT_PROVIDER_TYPE COPILOT_PROVIDER_BASE_URL COPILOT_PROVIDER_API_KEY
+    if [[ "$COPILOT_MODEL" == gpt-* ]]; then
+        local COPILOT_PROVIDER_WIRE_API=responses
+        export COPILOT_PROVIDER_WIRE_API
     fi
+
+    local -a copilot_args=(copilot -- --model "$COPILOT_MODEL")
+    if [ "$resume" = yes ]; then
+        copilot_args+=(--resume)
+    fi
+    copilot_args+=("$@")
+    printf '%q' gh
+    printf ' %q' "${copilot_args[@]}"
+    printf '\n'
+    gh "${copilot_args[@]}"
 }
 
-# Shortcut 2: Pick a model AND resume your previous Copilot CLI session context
-copilot-resume() {
-    # Call your interactive picker
-    pick-copilot-model || return $?
+copilot-new() {
+    copilot-launch no "$@"
+}
 
-    # If a model was successfully selected, resume the session
-    if [ -n "$COPILOT_MODEL" ]; then
-        if [[ "$COPILOT_MODEL" == gpt-* ]]; then
-            local COPILOT_PROVIDER_WIRE_API=responses
-            export COPILOT_PROVIDER_WIRE_API
-        fi
-        printf '%q' gh
-        printf ' %q' copilot -- --model "$COPILOT_MODEL" --resume "$@"
-        printf '\n'
-        # Depending on your version of GitHub Copilot CLI, session recovery uses '--resume'
-        gh copilot -- --model "$COPILOT_MODEL" --resume "$@"
-    fi
+copilot-resume() {
+    copilot-launch yes "$@"
 }
 
 # Short & Easy Aliases
