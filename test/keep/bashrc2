@@ -1866,7 +1866,6 @@ pick-copilot-model() {
     if [ -f "models.json" ]; then
         models_source=$(jq -r '.[] | .id' models.json)
     elif [ -n "${LLM_GATEWAY_URL}" ] && [ -n "${LLM_GATEWAY_TOKEN}" ]; then
-        echo "Fetching models from LLM Gateway..."
         models_source=$(curl -s -X GET "${LLM_GATEWAY_URL}/v1/models" \
             -H "Authorization: Bearer ${LLM_GATEWAY_TOKEN}" | jq -r '.data[].id')
     fi
@@ -1915,7 +1914,6 @@ pick-copilot-model() {
             if [[ "$selected_model" =~ -[0-9]-[0-9]$ ]]; then
                 local converted_model
                 converted_model=$(echo "$selected_model" | sed 's/-\([0-9]\)-\([0-9]\)$/-\1.\2/')
-                echo "Converting Anthropic model format for Copilot CLI catalog: $selected_model -> $converted_model"
                 selected_model=$converted_model
             fi
             export COPILOT_PROVIDER_TYPE=anthropic
@@ -1927,12 +1925,8 @@ pick-copilot-model() {
 
         # 4. Export environment variables
         export COPILOT_MODEL="$selected_model"
-        echo -e "\n✅ Environment configured!"
-        echo "----------------------------------------"
         echo "COPILOT_PROVIDER_TYPE : $COPILOT_PROVIDER_TYPE"
         echo "COPILOT_MODEL         : $COPILOT_MODEL"
-        echo "----------------------------------------"
-        echo "You can now run your copilot command!"
     else
         echo "No model selected." >&2
         return 1
@@ -1949,7 +1943,9 @@ copilot-new() {
             local COPILOT_PROVIDER_WIRE_API=responses
             export COPILOT_PROVIDER_WIRE_API
         fi
-        echo "🚀 Launching Copilot CLI with $COPILOT_MODEL..."
+        printf '%q' gh
+        printf ' %q' copilot -- --model "$COPILOT_MODEL" "$@"
+        printf '\n'
         gh copilot -- --model "$COPILOT_MODEL" "$@"
     fi
 }
@@ -1965,7 +1961,9 @@ copilot-resume() {
             local COPILOT_PROVIDER_WIRE_API=responses
             export COPILOT_PROVIDER_WIRE_API
         fi
-        echo "🔄 Resuming Copilot CLI session with $COPILOT_MODEL..."
+        printf '%q' gh
+        printf ' %q' copilot -- --model "$COPILOT_MODEL" --resume "$@"
+        printf '\n'
         # Depending on your version of GitHub Copilot CLI, session recovery uses '--resume'
         gh copilot -- --model "$COPILOT_MODEL" --resume "$@"
     fi
