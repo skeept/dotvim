@@ -55,11 +55,21 @@ class CommandListingTests(unittest.TestCase):
         self.assertEqual(
             output.getvalue(),
             f"Available commands:\n\n{other}:\n"
-            "  validate\n"
+            "  validate [MISSING]\n"
             f"\n{gcp}:\n"
-            "  add-connect-entries\n"
-            "  get-scenarios (g, get-scen, gs)\n",
+            "  add-connect-entries [MISSING]\n"
+            "  get-scenarios (g, get-scen, gs) [MISSING]\n",
         )
+
+    def test_verbose_listing_marks_missing_script(self):
+        output = io.StringIO()
+        with redirect_stdout(output):
+            wk_core.print_commands({"remote-only": {
+                "path": "/not/available/remote_only.py",
+                "method": "direct",
+                "python": ["python3"],
+            }}, verbose=True)
+        self.assertIn("remote-only [MISSING]", output.getvalue())
 
     def test_independent_commands_for_same_script_are_not_aliases(self):
         self.commands["other-mode"] = {

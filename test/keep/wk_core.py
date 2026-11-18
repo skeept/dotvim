@@ -290,6 +290,8 @@ def print_commands(
         )
         aliases = sorted(name for name in names if name != primary)
         label = f"{primary} ({', '.join(aliases)})" if aliases else primary
+        if verbose and not Path(commands[primary]["path"]).is_file():
+            label += " [MISSING]"
         folder = (
             str(Path(commands[primary]["path"]).resolve().parent) if verbose else ""
         )
