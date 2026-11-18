@@ -1,6 +1,7 @@
 """Tests for command and alias listings."""
 
 import io
+import tempfile
 import unittest
 from contextlib import redirect_stdout
 from pathlib import Path
@@ -70,6 +71,50 @@ class CommandListingTests(unittest.TestCase):
             wk_core.print_commands(self.commands)
         self.assertIn("\n  other-mode\n", output.getvalue())
 
+    def test_hidden_command_is_omitted_but_visible_alias_remains_listed(self):
+        commands = {"ms": dict(self.commands["get-scenarios"])}
+        wk_core._process_aliases({"skms": "ms"}, commands)
+        wk_core._process_hidden(["ms"], commands)
+        output = io.StringIO()
+        with redirect_stdout(output):
+            wk_core.print_commands(commands)
+        self.assertNotIn("\n  ms\n", output.getvalue())
+        self.assertIn("\n  skms\n", output.getvalue())
+
+    def test_hidden_commands_load_from_config(self):
+        with tempfile.TemporaryDirectory() as temp_dir:
+            config = Path(temp_dir) / ".wk_config.toml"
+            config.write_text(
+                '[explicit.ms]\npath = "/scripts/manage_scenarios.py"\n'
+                '[aliases]\nskms = "ms"\n'
+                '[hidden]\ncommands = ["ms"]\n',
+                encoding="utf-8",
+            )
+            with patch("wk_core.Path.home", return_value=Path(temp_dir)):
+                commands = wk_core.load_config()
+        self.assertTrue(commands["ms"]["_hidden"])
+        self.assertNotIn("_hidden", commands["skms"])
+
+    def test_all_listing_includes_hidden_commands(self):
+        wk_core._process_hidden(["validate"], self.commands)
+        output = io.StringIO()
+        with redirect_stdout(output):
+            wk_core.print_commands(self.commands, show_hidden=True)
+        self.assertIn("\n  validate\n", output.getvalue())
+
+    def test_all_flag_lists_hidden_commands(self):
+        wk_core._process_hidden(["validate"], self.commands)
+        output = io.StringIO()
+        with (
+            patch("sys.argv", ["wk", "--all"]),
+            patch("wk_core.load_config", return_value=self.commands),
+            redirect_stdout(output),
+            self.assertRaises(SystemExit) as result,
+        ):
+            wk_core.main()
+        self.assertEqual(result.exception.code, 0)
+        self.assertIn("\n  validate\n", output.getvalue())
+
     def test_explicit_rename_groups_discovered_name_and_alias(self):
         commands = {"get-scenarios": dict(self.commands["get-scenarios"])}
         commands["get-scenarios"]["method"] = "direct"
@@ -121,6 +166,40 @@ class CommandListingTests(unittest.TestCase):
             wk_core._handle_autocomplete(["--_complete"])
         self.assertEqual(result.exception.code, 0)
         self.assertEqual(set(output.getvalue().split()), set(self.commands))
+
+    def test_completion_hides_configured_commands_by_default(self):
+        wk_core._process_hidden(["validate"], self.commands)
+        output = io.StringIO()
+        with (
+            patch("wk_core.load_config", return_value=self.commands),
+            redirect_stdout(output),
+            self.assertRaises(SystemExit) as result,
+        ):
+            wk_core._handle_autocomplete(["--_complete"])
+        self.assertEqual(result.exception.code, 0)
+        self.assertNotIn("validate", output.getvalue().split())
+
+    def test_completion_can_include_hidden_commands(self):
+        wk_core._process_hidden(["validate"], self.commands)
+        output = io.StringIO()
+        with (
+            patch("wk_core.load_config", return_value=self.commands),
+            redirect_stdout(output),
+            self.assertRaises(SystemExit) as result,
+        ):
+            wk_core._handle_autocomplete(["--_complete", "--all"])
+        self.assertEqual(result.exception.code, 0)
+        self.assertIn("validate", output.getvalue().split())
+
+    def test_hidden_command_remains_callable(self):
+        wk_core._process_hidden(["validate"], self.commands)
+        with (
+            patch("sys.argv", ["wk", "validate"]),
+            patch("wk_core.load_config", return_value=self.commands),
+            patch("wk_core._dispatch_command") as dispatch,
+        ):
+            wk_core.main()
+        dispatch.assert_called_once()
 
 
 if __name__ == "__main__":

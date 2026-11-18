@@ -33,7 +33,9 @@ _SKIP_DIRS = {
 
 
 # wk-owned flags — only consumed when they appear *before* the command keyword
-_WK_FLAGS = frozenset({"--dry-run", "-v", "--verbose", "-i", "--info", "-h", "--help"})
+_WK_FLAGS = frozenset({
+    "--all", "--dry-run", "-v", "--verbose", "-i", "--info", "-h", "--help",
+})
 
 
 def _iter_py_files(base_dir: Path) -> Iterator[Path]:
@@ -168,6 +170,13 @@ def _process_aliases(aliases: dict[str, str], commands: dict[str, Any]) -> None:
             commands[alias]["alias_of"] = commands[target].get("alias_of", target)
 
 
+def _process_hidden(hidden: list[str], commands: dict[str, Any]) -> None:
+    """Mark configured commands to omit from default listings and completion."""
+    for key in hidden:
+        if key in commands:
+            commands[key]["_hidden"] = True
+
+
 def load_config() -> dict[str, Any]:
     """Load the TOML configuration and build the command dictionary."""
     config_file = Path.home() / ".wk_config.toml"
@@ -187,6 +196,7 @@ def load_config() -> dict[str, Any]:
     _process_explicit(config.get("explicit", {}), def_py_spec, commands)
     _process_overrides(config.get("overrides", {}), commands)
     _process_aliases(config.get("aliases", {}), commands)
+    _process_hidden(config.get("hidden", {}).get("commands", []), commands)
 
     return commands
 
@@ -256,20 +266,33 @@ def run_bash(
     subprocess.run(cmd, check=False)  # noqa: S603
 
 
-def print_commands(commands: dict[str, Any], *, verbose: bool = False) -> None:
+def print_commands(
+    commands: dict[str, Any],
+    *,
+    verbose: bool = False,
+    show_hidden: bool = False,
+) -> None:
     """List commands with aliases, optionally grouped by full script directory."""
-    aliases: dict[str, list[str]] = {}
+    groups: dict[str, list[str]] = {}
     for key, command in commands.items():
+        if command.get("_hidden") and not show_hidden:
+            continue
         target = command.get("alias_of", key)
-        aliases.setdefault(target, [])
-        if key != target:
-            aliases[target].append(key)
+        groups.setdefault(target, []).append(key)
 
     folders: dict[str, list[str]] = {}
-    for key in sorted(aliases):
-        names = sorted(aliases[key])
-        label = f"{key} ({', '.join(names)})" if names else key
-        folder = str(Path(commands[key]["path"]).resolve().parent) if verbose else ""
+    for target in sorted(groups):
+        names = groups[target]
+        primary = (
+            target
+            if target in names
+            else max(names, key=lambda name: (len(name), name))
+        )
+        aliases = sorted(name for name in names if name != primary)
+        label = f"{primary} ({', '.join(aliases)})" if aliases else primary
+        folder = (
+            str(Path(commands[primary]["path"]).resolve().parent) if verbose else ""
+        )
         folders.setdefault(folder, []).append(label)
 
     print("Available commands:")
@@ -284,10 +307,11 @@ def print_help(commands: dict[str, Any]) -> None:
     """Print usage information and list of registered commands."""
     config_file = Path.home() / ".wk_config.toml"
     print(
-        "Usage: wk [--dry-run] [-v] <command> [args...]\n"
+        "Usage: wk [--all] [--dry-run] [-v] <command> [args...]\n"
         "       wk -h | --help\n"
         "\n"
         "Flags:\n"
+        "  --all          Include hidden commands in the listing.\n"
         "  --dry-run      Print the resolved command without executing it.\n"
         "  -v, --verbose  Group the listing by full script directory, or show\n"
         "                 command details (path, python, method) before running.\n"
@@ -297,7 +321,8 @@ def print_help(commands: dict[str, Any]) -> None:
         f"Config file: {config_file}\n"
         f"Commands registered: {len(commands)}\n"
         "\n"
-        "Run 'wk' to list commands and aliases; 'wk -v' to include directories.",
+        "Run 'wk' to list commands and aliases; 'wk --all' includes hidden "
+        "commands; 'wk -v' includes directories.",
     )
 
 
@@ -330,7 +355,11 @@ def _handle_autocomplete(args: list[str]) -> None:
     """Process autocompletion requests early."""
     if "--_complete" in args:
         commands = load_config()
-        print(" ".join(commands.keys()))
+        show_hidden = "--all" in args
+        print(" ".join(
+            key for key, command in commands.items()
+            if show_hidden or not command.get("_hidden")
+        ))
         sys.exit(0)
 
 
@@ -354,15 +383,18 @@ def _handle_resolve_python(args: list[str]) -> None:
         sys.exit(0)
 
 
-def _consume_flags(args: list[str]) -> tuple[bool, bool, bool]:
+def _consume_flags(args: list[str]) -> tuple[bool, bool, bool, bool]:
     """Parse and consume leading wrapper execution flags."""
     dry_run = False
     verbose = False
     info_only = False
+    show_hidden = False
 
     while args and args[0] in _WK_FLAGS:
         flag = args.pop(0)
-        if flag == "--dry-run":
+        if flag == "--all":
+            show_hidden = True
+        elif flag == "--dry-run":
             dry_run = True
         elif flag in ("-v", "--verbose"):
             verbose = True
@@ -373,7 +405,7 @@ def _consume_flags(args: list[str]) -> tuple[bool, bool, bool]:
             print_help(commands)
             sys.exit(0)
 
-    return dry_run, verbose, info_only
+    return dry_run, verbose, info_only, show_hidden
 
 
 def _dispatch_command(
@@ -417,12 +449,12 @@ def main() -> None:
     _handle_autocomplete(args)
     _handle_resolve_python(args)
 
-    dry_run, verbose, info_only = _consume_flags(args)
+    dry_run, verbose, info_only, show_hidden = _consume_flags(args)
 
     commands = load_config()
 
     if not args:
-        print_commands(commands, verbose=verbose)
+        print_commands(commands, verbose=verbose, show_hidden=show_hidden)
         sys.exit(0)
 
     key = args.pop(0)
