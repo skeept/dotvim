@@ -1116,9 +1116,6 @@ if { type zoxide && ! type zi; } >& /dev/null ; then
   }
 
   eval "$(zoxide init bash)"
-else
-  z() { d "$@"; }
-  zi() { d "$@"; }
 fi
 
 #================== Persistent command state and Kubernetes =====================

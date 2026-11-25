@@ -299,7 +299,7 @@ definitions, not separate executable scripts.
 | `jdb` | `just docker-build` |
 | `jdr` | `just docker-run` |
 | `7z` | Conditional fallback to `7za`, then `7z.exe`, if `7z` is unavailable. |
-| `z`, `zi` | Fallback aliases to `d` when Zoxide initialization is skipped (`bashrc2`). |
+| `z`, `zi` | Defined by Zoxide when initialized; `d` remains available and falls back to `cd` without Zoxide (`bashrc2`). |
 `kp` signals selected processes immediately after `fzf` exits; use Escape to
 cancel. Explicitly supplied PIDs are also signaled directly. Use `kp9` for
 SIGKILL. `r` re-executes a history command.
