@@ -365,6 +365,67 @@ def _handle_autocomplete(args: list[str]) -> None:
         sys.exit(0)
 
 
+def _handle_argcomplete(args: list[str]) -> None:
+    """Delegate argument completion to a registered argcomplete-enabled script."""
+    if len(args) < 2 or args[0] != "--_complete-args":
+        return
+
+    commands = load_config()
+    key = args[1]
+    script_dict = commands.get(key)
+    if script_dict is None or script_dict["method"] == "bash":
+        sys.exit(0)
+
+    abs_script = Path(script_dict["path"]).resolve()
+    if not abs_script.is_file():
+        sys.exit(0)
+    with abs_script.open("rb") as script_file:
+        if b"PYTHON_ARGCOMPLETE_OK" not in script_file.read(1024):
+            sys.exit(0)
+
+    if "COMP_LINE" not in os.environ or "COMP_POINT" not in os.environ:
+        sys.exit(0)
+    try:
+        os.fstat(8)
+    except OSError:
+        sys.exit(0)
+
+    python_bin = resolve_python(script_dict["python"], abs_script)
+    script_args = args[2:]
+    env = os.environ.copy()
+    env["_ARGCOMPLETE"] = "1"
+    env["_ARGCOMPLETE_IFS"] = "\013"
+    env["_ARGCOMPLETE_SHELL"] = "bash"
+
+    if script_dict["method"] == "pym":
+        pkg_root = abs_script
+        while pkg_root != pkg_root.parent and pkg_root.name != "src":
+            pkg_root = pkg_root.parent
+        if pkg_root.name != "src":
+            sys.exit(0)
+        module_path = abs_script.relative_to(pkg_root).with_suffix("")
+        module_str = str(module_path).replace(os.sep, ".")
+        curr_pythonpath = env.get("PYTHONPATH", "")
+        env["PYTHONPATH"] = (
+            f"{pkg_root}{os.pathsep}{curr_pythonpath}"
+            if curr_pythonpath
+            else str(pkg_root)
+        )
+        cmd = [python_bin, "-m", module_str, *script_args]
+    else:
+        parent_dir = abs_script.parent
+        curr_pythonpath = env.get("PYTHONPATH", "")
+        env["PYTHONPATH"] = (
+            f"{parent_dir}{os.pathsep}{curr_pythonpath}"
+            if curr_pythonpath
+            else str(parent_dir)
+        )
+        cmd = [python_bin, str(abs_script), *script_args]
+
+    subprocess.run(cmd, env=env, check=False, pass_fds=(8,))  # noqa: S603
+    sys.exit(0)
+
+
 def _handle_resolve_python(args: list[str]) -> None:
     """Handle internal diagnostic path evaluation commands."""
     if len(args) >= 2 and args[0] == "--_resolve-python":  # noqa: PLR2004
@@ -449,6 +510,7 @@ def main() -> None:
     args = sys.argv[1:]
 
     _handle_autocomplete(args)
+    _handle_argcomplete(args)
     _handle_resolve_python(args)
 
     dry_run, verbose, info_only, show_hidden = _consume_flags(args)

@@ -201,6 +201,69 @@ class CommandListingTests(unittest.TestCase):
         self.assertEqual(result.exception.code, 0)
         self.assertIn("validate", output.getvalue().split())
 
+    def test_argcomplete_delegates_to_marked_python_script(self):
+        with tempfile.TemporaryDirectory() as temp_dir:
+            script = Path(temp_dir) / "complete.py"
+            script.write_text(
+                "# PYTHON_ARGCOMPLETE_OK\nimport argcomplete\n",
+                encoding="utf-8",
+            )
+            command = {
+                "path": str(script),
+                "method": "direct",
+                "python": ["python3"],
+            }
+            with (
+                patch("wk_core.load_config", return_value={"example": command}),
+                patch.dict(
+                    "os.environ",
+                    {"COMP_LINE": "wk --option", "COMP_POINT": "12"},
+                ),
+                patch("wk_core.os.fstat"),
+                patch("wk_core.subprocess.run") as run,
+                self.assertRaises(SystemExit) as result,
+            ):
+                wk_core._handle_argcomplete(
+                    ["--_complete-args", "example", "--option"],
+                )
+
+        self.assertEqual(result.exception.code, 0)
+        cmd, = run.call_args.args
+        self.assertEqual(cmd[1:], [str(script.resolve()), "--option"])
+        self.assertEqual(run.call_args.kwargs["pass_fds"], (8,))
+        self.assertEqual(run.call_args.kwargs["env"]["_ARGCOMPLETE"], "1")
+        self.assertEqual(run.call_args.kwargs["env"]["_ARGCOMPLETE_IFS"], "\013")
+
+    def test_argcomplete_does_not_run_unmarked_or_bash_commands(self):
+        with tempfile.TemporaryDirectory() as temp_dir:
+            script = Path(temp_dir) / "plain.py"
+            script.write_text("print('not a completion script')\n", encoding="utf-8")
+            commands = {
+                "plain": {
+                    "path": str(script),
+                    "method": "direct",
+                    "python": ["python3"],
+                },
+                "shell": {
+                    "path": str(script),
+                    "method": "bash",
+                    "python": ["python3"],
+                },
+            }
+            with (
+                patch("wk_core.load_config", return_value=commands),
+                patch.dict(
+                    "os.environ",
+                    {"COMP_LINE": "wk ", "COMP_POINT": "3"},
+                ),
+                patch("wk_core.os.fstat"),
+                patch("wk_core.subprocess.run") as run,
+            ):
+                for key in ("plain", "shell"):
+                    with self.subTest(key=key), self.assertRaises(SystemExit):
+                        wk_core._handle_argcomplete(["--_complete-args", key])
+            run.assert_not_called()
+
     def test_hidden_command_remains_callable(self):
         wk_core._process_hidden(["validate"], self.commands)
         with (
