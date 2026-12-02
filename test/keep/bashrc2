@@ -1850,7 +1850,7 @@ lscmd() {
     done
 }
 
-btail() {
+batt() {
     # Check if a file was provided as an argument
     if [ -z "$1" ]; then
         echo "❌ Error: Please specify a log file to tail."
