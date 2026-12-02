@@ -1865,7 +1865,7 @@ batt() {
     fi
 
     # Stream the file with tail and pipe it into bat
-    tail -f "$1" | bat --paging=never --style=plain -l log
+    stdbuf -oL tail -f "$1" | bat --paging=never --style=plain -l log
 }
 
 mtimer end of bashrc
