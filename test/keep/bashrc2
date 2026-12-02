@@ -1850,4 +1850,22 @@ lscmd() {
     done
 }
 
+btail() {
+    # Check if a file was provided as an argument
+    if [ -z "$1" ]; then
+        echo "❌ Error: Please specify a log file to tail."
+        echo "Usage: btail <filename>"
+        return 1
+    fi
+
+    # Ensure the file actually exists
+    if [ ! -f "$1" ]; then
+        echo "❌ Error: File '$1' not found."
+        return 1
+    fi
+
+    # Stream the file with tail and pipe it into bat
+    tail -f "$1" | bat --paging=never --style=plain -l log
+}
+
 mtimer end of bashrc
