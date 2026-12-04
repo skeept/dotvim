@@ -1,6 +1,13 @@
 #!/bin/bash
 
+mode=update
+if [[ ${1:-} == --list-remotes ]]; then
+  mode=list-remotes
+  shift
+fi
+
 root=${1:-.}
+label=${2:-}
 if [[ ! -d "$root" ]]; then
   printf 'Plugin directory does not exist: %s\n' "$root" >&2
   exit 2
@@ -17,6 +24,39 @@ found=0
 
 for path in */; do
   folder=${path%/}
+  metadata=''
+
+  if [[ -e "$folder/.git" ]]; then
+    metadata="$folder/.git"
+  elif [[ -e "$folder/._git" ]]; then
+    metadata="$folder/._git"
+  fi
+
+  if [[ $mode == list-remotes ]]; then
+    plugin_path=${label:+$label/}$folder
+    if [[ -z $metadata ]]; then
+      printf '%s\t-\tno-git-metadata\n' "$plugin_path"
+      continue
+    fi
+
+    if [[ -d $metadata ]]; then
+      remote=$(git config --file "$metadata/config" --get-all remote.origin.url)
+      remote_status=$?
+    else
+      remote=$(git -C "$folder" config --get-all remote.origin.url)
+      remote_status=$?
+    fi
+    if [[ $remote_status -ne 0 || -z $remote ]]; then
+      printf '%s\t-\tno-origin\n' "$plugin_path"
+      continue
+    fi
+
+    while IFS= read -r url; do
+      [[ -n $url ]] && printf '%s\t%s\tok\n' "$plugin_path" "$url"
+    done <<< "$remote"
+    found=1
+    continue
+  fi
 
   if [[ ! -e "$folder/.git" && -e "$folder/._git" ]]; then
     if ! mv -- "$folder/._git" "$folder/.git"; then
